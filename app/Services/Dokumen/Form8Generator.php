@@ -106,7 +106,7 @@ class Form8Generator extends FormulirWord
             $tabel->addCell($k[$kunci], $abu + ['vMerge' => 'continue']);
         }
 
-        $total = ['transfer' => 0, 'perolehan' => 0];
+        $total = ['transfer' => 0, 'perolehan' => 0, 'diakui' => 0];
 
         foreach ($baris as $i => $r) {
             $mk = $r->matakuliah;
@@ -119,9 +119,11 @@ class Form8Generator extends FormulirWord
                 $r->status === null && $r->pengajuan !== null => '',
                 default => 'Tidak Direkognisi',
             };
-            // Transfer: the PNB course's SKS. Perolehan: the SKS on the student's transcript.
+            // Transfer: every PNB course's SKS (as entered by the admin). Perolehan: the SKS on
+            // the student's transcript, only for a recognised course.
+            $total['transfer'] += (int) $mk->sks;
             if ($diakui) {
-                $total['transfer'] += (int) $mk->sks;
+                $total['diakui'] += (int) $mk->sks;
                 $total['perolehan'] += (int) $transkrip->sks_asal;
             }
 
@@ -129,7 +131,7 @@ class Form8Generator extends FormulirWord
             $tabel->addCell($k['no'])->addText((string) ($i + 1), self::TEKS, self::TENGAH);
             $tabel->addCell($k['kode'])->addText($mk->kode, self::TEKS, ['spaceAfter' => 0]);
             $tabel->addCell($k['nama'])->addText($mk->nama, self::TEKS, ['spaceAfter' => 0]);
-            $tabel->addCell($k['transfer'])->addText($diakui ? (string) $mk->sks : '', self::TEKS, self::TENGAH);
+            $tabel->addCell($k['transfer'])->addText((string) $mk->sks, self::TEKS, self::TENGAH);
             $tabel->addCell($k['perolehan'])->addText($diakui ? (string) $transkrip->sks_asal : '', self::TEKS, self::TENGAH);
             $tabel->addCell($k['huruf'])->addText($diakui ? strtoupper((string) $transkrip->nilai_huruf_asal) : '', self::TEKS, self::TENGAH);
             $tabel->addCell($k['status'])->addText($status, self::TEKS, self::TENGAH);
@@ -138,10 +140,10 @@ class Form8Generator extends FormulirWord
 
         $tebal = ['bold' => true, 'size' => 10];
         $tabel->addRow();
-        $tabel->addCell($k['no'] + $k['kode'] + $k['nama'], ['gridSpan' => 3])->addText('Jumlah SKS diakui', $tebal, ['alignment' => Jc::END, 'spaceAfter' => 0]);
+        $tabel->addCell($k['no'] + $k['kode'] + $k['nama'], ['gridSpan' => 3])->addText('Jumlah SKS', $tebal, ['alignment' => Jc::END, 'spaceAfter' => 0]);
         $tabel->addCell($k['transfer'])->addText((string) $total['transfer'], $tebal, self::TENGAH);
         $tabel->addCell($k['perolehan'])->addText((string) $total['perolehan'], $tebal, self::TENGAH);
-        $tabel->addCell($k['huruf'] + $k['status'] + $k['keterangan'], ['gridSpan' => 3])->addText('Total SKS diakui: '.$total['transfer'].' SKS', $tebal, ['spaceAfter' => 0]);
+        $tabel->addCell($k['huruf'] + $k['status'] + $k['keterangan'], ['gridSpan' => 3])->addText('SKS diakui: '.$total['diakui'].' SKS', $tebal, ['spaceAfter' => 0]);
     }
 
     /**

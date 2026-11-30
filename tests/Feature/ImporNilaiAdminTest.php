@@ -324,8 +324,9 @@ class ImporNilaiAdminTest extends TestCase
         $cari = fn ($nama) => $teks(collect($baris[0])->first(fn ($tr) => str_contains($tr, '>'.$nama.'<')));
 
         $this->assertMatchesRegularExpression('/Akuntansi Biaya\|3\|2\|B\|Direkognisi/', $cari('Akuntansi Biaya'));
-        $this->assertMatchesRegularExpression('/Perpajakan\|\|\|\|Tidak Direkognisi\|Tidak ada isian SKS/', $cari('Perpajakan'));
-        $this->assertMatchesRegularExpression('/Auditing\|\|\|\|Tidak Direkognisi/', $cari('Auditing'));
-        $this->assertStringContainsString('Total SKS diakui: 3 SKS', $xml);
+        $this->assertMatchesRegularExpression('/Perpajakan\|3\|\|\|Tidak Direkognisi\|Tidak ada isian SKS/', $cari('Perpajakan'));
+        $this->assertMatchesRegularExpression('/Auditing\|3\|\|\|Tidak Direkognisi/', $cari('Auditing'));
+        $this->assertStringContainsString('SKS diakui: 3 SKS', $xml);
+        $this->assertStringContainsString('>9<', $xml); // all three courses' SKS in the Transfer total
     }
 }
