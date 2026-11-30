@@ -2,6 +2,15 @@
     <x-page-header title="Formulir Rekapitulasi Hasil Asesmen" subtitle="Nilai final ditetapkan melalui rapat pleno program studi.">
         <x-slot:actions>
             <a href="{{ route('admin-prodi.monitoring') }}" wire:navigate class="text-sm font-medium text-slate-500 hover:text-slate-700">← Kembali</a>
+            <button
+                wire:click="rekognisiSemua"
+                wire:confirm="Tetapkan {{ $jumlahBelum }} mata kuliah yang belum diputuskan menjadi Direkognisi? Mata kuliah yang sudah berstatus Tidak Direkognisi tidak diubah."
+                @disabled(! $jumlahBelum)
+                class="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400"
+            >
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+                Rekognisi Semua{{ $jumlahBelum ? ' ('.$jumlahBelum.')' : '' }}
+            </button>
             <a href="{{ route('admin-prodi.rekapitulasi.excel', $mahasiswa) }}" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
                 Excel
@@ -12,6 +21,10 @@
             </a>
         </x-slot:actions>
     </x-page-header>
+
+    @if ($pesan)
+        <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800 print:hidden">{{ $pesan }}</div>
+    @endif
 
     <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8 print:border-0 print:shadow-none">
         <div class="border-b border-slate-200 pb-6">

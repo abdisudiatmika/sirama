@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\AdminProdi\Rekapitulasi;
 use App\Livewire\AdminProdi\SkemaManager;
 use App\Models\Asesor;
+use App\Models\HasilPleno;
 use App\Models\Mahasiswa;
 use App\Models\Matakuliah;
 use App\Models\PengajuanMk;
@@ -246,5 +248,52 @@ class ImporNilaiAdminTest extends TestCase
             $this->assertStringContainsString('>'.$teks.'<', $xml);
         }
         $this->assertStringNotContainsString('Tidak ada mata kuliah yang diajukan', $xml);
+    }
+
+    public function test_rekognisi_semua_hanya_mengisi_yang_belum_diputuskan(): void
+    {
+        $skema = $this->mahasiswa->skema;
+        [$biaya, $pajak] = $skema->matakuliah()->orderBy('kode')->get()->all();
+        $wajib = Matakuliah::create(['prodi_id' => $this->mahasiswa->prodi_id, 'kode' => 'MKW001', 'nama' => 'Akuntansi Internasional', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $skema->matakuliah()->attach($wajib->id, ['direkognisi' => false]);
+        PengajuanMk::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $wajib->id, 'nilai_mandiri_angka' => 80, 'nilai_mandiri_huruf' => 'AB']);
+        HasilPleno::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $pajak->id, 'status' => 'Tidak Direkognisi']);
+        $this->admin->prodiDikelola()->attach($this->mahasiswa->prodi_id);
+
+        Livewire::actingAs($this->admin)
+            ->test(Rekapitulasi::class, ['mahasiswa' => $this->mahasiswa])
+            ->assertViewHas('jumlahBelum', 1)
+            ->call('rekognisiSemua')
+            ->assertSet('pesan', '1 mata kuliah ditetapkan Direkognisi.')
+            ->assertViewHas('jumlahBelum', 0);
+
+        $status = HasilPleno::where('mahasiswa_id', $this->mahasiswa->id)->pluck('status', 'matakuliah_id');
+        $this->assertSame('Direkognisi', $status[$biaya->id]);
+        $this->assertSame('Tidak Direkognisi', $status[$pajak->id]);
+        $this->assertFalse($status->has($wajib->id));
+    }
+
+    public function test_form7_semua_mk_dan_form8_jenis_pendidikan(): void
+    {
+        $dokumen = app(DokumenMahasiswaService::class);
+        $xml = function (int $nomor) use ($dokumen) {
+            $zip = new \ZipArchive;
+            $zip->open($dokumen->simpanFormulir($dokumen->generator($nomor), Mahasiswa::find($this->mahasiswa->id)));
+            $isi = $zip->getFromName('word/document.xml');
+            $zip->close();
+
+            return $isi;
+        };
+        $wajib = Matakuliah::create(['prodi_id' => $this->mahasiswa->prodi_id, 'kode' => 'MKW001', 'nama' => 'Akuntansi Internasional', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $this->mahasiswa->skema->matakuliah()->attach($wajib->id, ['direkognisi' => false]);
+        $this->assertStringContainsString('>Akuntansi Internasional<', $xml(7));
+        $this->assertStringContainsString('>Perpajakan<', $xml(7));
+
+        $this->mahasiswa->pendidikanTerakhir()->create(['nama_sekolah' => 'SMAN 1', 'alamat_sekolah' => 'Denpasar', 'tahun_lulus_sekolah' => 2015, 'nama_pt' => 'Universitas X', 'jurusan_prodi' => 'Akuntansi']);
+        $this->assertStringContainsString(': D3<', $xml(8));
+        $this->mahasiswa->pendidikanTerakhir()->update(['nama_pt' => null]);
+        $this->assertStringContainsString(': SMA/SMK<', $xml(8));
+        $this->mahasiswa->pendidikanTerakhir()->update(['nama_pt' => 'Universitas X', 'program' => 'S1']);
+        $this->assertStringContainsString(': S1<', $xml(8));
     }
 }

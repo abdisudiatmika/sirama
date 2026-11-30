@@ -3,6 +3,7 @@
 namespace App\Services\Dokumen;
 
 use App\Models\Mahasiswa;
+use App\Models\PendidikanTerakhir;
 use App\Models\PengajuanMk;
 use App\Services\RekapitulasiService;
 use App\Support\Nilai;
@@ -47,7 +48,7 @@ class Form8Generator extends FormulirWord
             ['Alamat', $b?->alamat_rumah],
             ['No HP', $b?->telp_rumah_hp],
             ['e-mail', $b->email ?? $mahasiswa->user->email],
-            ['Jenis Pendidikan sebelumnya', $p ? ($p->program ?: (filled($p->nama_pt) ? 'Perguruan Tinggi' : 'SMA/SMK sederajat')) : null],
+            ['Jenis Pendidikan sebelumnya', $this->jenisPendidikan($p)],
             ['Program Pendidikan sebelumnya', $p ? collect([$p->jurusan_prodi, filled($p->nama_pt) ? $p->nama_pt : $p->nama_sekolah])->filter()->implode(', ') : null],
         ] as [$label, $nilai]) {
             $identitas->addRow();
@@ -133,6 +134,19 @@ class Form8Generator extends FormulirWord
         $tabel->addCell($k['transfer'])->addText((string) $total['transfer'], $tebal, self::TENGAH);
         $tabel->addCell($k['perolehan'])->addText((string) $total['perolehan'], $tebal, self::TENGAH);
         $tabel->addCell($k['huruf'] + $k['status'] + $k['keterangan'], ['gridSpan' => 3])->addText('Total: '.($total['transfer'] + $total['perolehan']).' SKS', $tebal, ['spaceAfter' => 0]);
+    }
+
+    /**
+     * From Form 1: the programme filled in (D3/D4/S1/S2); a college named without
+     * a programme counts as D3, and no college at all means SMA/SMK.
+     */
+    private function jenisPendidikan(?PendidikanTerakhir $p): ?string
+    {
+        if (! $p) {
+            return null;
+        }
+
+        return $p->program ?: (filled($p->nama_pt) ? 'D3' : 'SMA/SMK');
     }
 
     /** 'transfer' when the formal route applies (Form 6), otherwise 'perolehan' (Form 7). */

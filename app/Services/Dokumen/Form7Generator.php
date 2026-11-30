@@ -33,6 +33,12 @@ class Form7Generator extends FormulirTransferSks
         return 7;
     }
 
+    /** Every scheme course is listed, ticking whichever evidence (formal or not) the student used for it. */
+    protected function semuaMatakuliah(): bool
+    {
+        return true;
+    }
+
     protected function judul(): string
     {
         return 'ASESMEN TRANSFER SKS DARI PENDIDIKAN NON FORMAL';
