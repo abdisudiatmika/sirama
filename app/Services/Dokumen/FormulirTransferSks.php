@@ -39,6 +39,15 @@ abstract class FormulirTransferSks extends FormulirWord
 
     abstract protected function tabel(Section $section, Collection $pengajuan, ?int $asesorId): void;
 
+    /**
+     * True when the form lists every course of the student's scheme, not only the
+     * ones it reports on; courses without data then print with empty columns.
+     */
+    protected function semuaMatakuliah(): bool
+    {
+        return false;
+    }
+
     protected function lanskap(): bool
     {
         return true;
@@ -120,6 +129,50 @@ abstract class FormulirTransferSks extends FormulirWord
     /** @return Collection<int, PengajuanMk> */
     private function pengajuan(Mahasiswa $mahasiswa): Collection
     {
+        $mahasiswa->loadMissing('skema');
+
+        return $this->semuaMatakuliah() && $mahasiswa->skema
+            ? $this->barisSemuaMatakuliah($mahasiswa)
+            : $this->pengajuanTermasuk($mahasiswa);
+    }
+
+    /**
+     * One row per scheme course in catalog order. A course the student submitted
+     * (and the scheme can recognise) carries its prior-course data and scores; any
+     * other course is a blank stand-in so only the target columns are filled.
+     *
+     * @return Collection<int, PengajuanMk>
+     */
+    private function barisSemuaMatakuliah(Mahasiswa $mahasiswa): Collection
+    {
+        $diajukan = $this->pengajuanDiajukan($mahasiswa)->keyBy('matakuliah_id');
+
+        return $mahasiswa->skema->matakuliah()
+            ->orderByRaw('semester is null')->orderBy('semester')->orderBy('matakuliah.id')
+            ->with(['cpmk' => fn ($q) => $q->orderBy('urutan')->orderBy('id')])
+            ->get()
+            ->map(fn ($mk) => (bool) $mk->pivot->direkognisi && $diajukan->has($mk->id)
+                ? $diajukan[$mk->id]
+                : (new PengajuanMk(['matakuliah_id' => $mk->id]))
+                    ->setRelation('matakuliah', $mk)
+                    ->setRelation('mkAsal', collect())
+                    ->setRelation('bukti', collect())
+                    ->setRelation('lampiranLama', collect())
+                    ->setRelation('penilaian', collect()))
+            ->values();
+    }
+
+    /** @return Collection<int, PengajuanMk> */
+    private function pengajuanTermasuk(Mahasiswa $mahasiswa): Collection
+    {
+        return $this->pengajuanDiajukan($mahasiswa)
+            ->filter(fn (PengajuanMk $p) => $mahasiswa->mkDirekognisi($p->matakuliah_id) && $this->termasuk($p))
+            ->values();
+    }
+
+    /** @return Collection<int, PengajuanMk> */
+    private function pengajuanDiajukan(Mahasiswa $mahasiswa): Collection
+    {
         // Same catalog order as Form 2 (imported courses have no semester, ids follow the official order).
         return $mahasiswa->pengajuanMk()
             ->join('matakuliah', 'matakuliah.id', '=', 'pengajuan_mk.matakuliah_id')
@@ -132,9 +185,7 @@ abstract class FormulirTransferSks extends FormulirWord
                 'lampiranLama',
                 'penilaian' => fn ($q) => $q->where('jenis', $this->jenisPenilaian()),
             ])
-            ->get()
-            ->filter(fn (PengajuanMk $p) => $mahasiswa->mkDirekognisi($p->matakuliah_id) && $this->termasuk($p))
-            ->values();
+            ->get();
     }
 
     protected function tabelBaru(Section $section): TabelWord

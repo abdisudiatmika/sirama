@@ -12,6 +12,7 @@ use App\Models\PenugasanAsesor;
 use App\Models\Prodi;
 use App\Models\Skema;
 use App\Models\User;
+use App\Services\Dokumen\DokumenMahasiswaService;
 use App\Services\NilaiAdminService;
 use App\Services\PenilaianService;
 use App\Services\RekapitulasiService;
@@ -223,5 +224,27 @@ class ImporNilaiAdminTest extends TestCase
             ->assertSee('1 direkognisi · 1 wajib');
 
         $this->assertSame([$satu], $skema->fresh()->matakuliahDirekognisi()->pluck('matakuliah.id')->all());
+    }
+
+    public function test_form6_memuat_semua_mk_skema_dengan_data_mk_asal_bila_ada(): void
+    {
+        $skema = $this->mahasiswa->skema;
+        $wajib = Matakuliah::create(['prodi_id' => $this->mahasiswa->prodi_id, 'kode' => 'MKW001', 'nama' => 'Akuntansi Internasional', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $skema->matakuliah()->attach($wajib->id, ['direkognisi' => false]);
+        $pertama = PengajuanMk::whereHas('matakuliah', fn ($q) => $q->where('kode', 'MKB001'))->first();
+        $pertama->mkAsal()->create(['kode_asal' => 'AK101', 'nama_mk_asal' => 'Akuntansi Biaya I', 'cpmk_asal' => 'Mampu menghitung HPP']);
+
+        $dokumen = app(DokumenMahasiswaService::class);
+        $path = $dokumen->simpanFormulir($dokumen->generator(6), Mahasiswa::find($this->mahasiswa->id));
+        $zip = new \ZipArchive;
+        $zip->open($path);
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        // All three scheme courses, including the one without prior-course data and the wajib one.
+        foreach (['Akuntansi Biaya', 'Perpajakan', 'Akuntansi Internasional', 'AK101', 'Akuntansi Biaya I'] as $teks) {
+            $this->assertStringContainsString('>'.$teks.'<', $xml);
+        }
+        $this->assertStringNotContainsString('Tidak ada mata kuliah yang diajukan', $xml);
     }
 }

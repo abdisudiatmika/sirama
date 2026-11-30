@@ -27,6 +27,12 @@ class Form6Generator extends FormulirTransferSks
         return 'ASESMEN TRANSFER SKS DARI PENDIDIKAN FORMAL';
     }
 
+    /** Every scheme course is listed; prior-course columns come from the transcript data entered. */
+    protected function semuaMatakuliah(): bool
+    {
+        return true;
+    }
+
     protected function jenisPenilaian(): string
     {
         return 'formal';
