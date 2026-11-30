@@ -323,9 +323,9 @@ class ImporNilaiAdminTest extends TestCase
         $teks = fn ($tr) => implode('|', array_map(fn ($tc) => strip_tags(str_replace('</w:t>', '', $tc)), preg_split('/<w:tc>/', $tr)));
         $cari = fn ($nama) => $teks(collect($baris[0])->first(fn ($tr) => str_contains($tr, '>'.$nama.'<')));
 
-        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|\|2\|B\|Direkognisi/', $cari('Akuntansi Biaya'));
+        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|3\|2\|B\|Direkognisi/', $cari('Akuntansi Biaya'));
         $this->assertMatchesRegularExpression('/Perpajakan\|\|\|\|Tidak Direkognisi\|Tidak ada isian SKS/', $cari('Perpajakan'));
         $this->assertMatchesRegularExpression('/Auditing\|\|\|\|Tidak Direkognisi/', $cari('Auditing'));
-        $this->assertStringContainsString('Total: 2 SKS', $xml);
+        $this->assertStringContainsString('Total SKS diakui: 3 SKS', $xml);
     }
 }
