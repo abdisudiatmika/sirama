@@ -140,6 +140,6 @@ class NimMassalDanSiakadTest extends TestCase
 
         $baris = collect((new RekognisiSiakadExport($this->prodi->id, null, app(PenilaianService::class), $m->id))->array())->keyBy(5);
         $this->assertSame(['2215644001', 'AK101', 'Akuntansi Dasar', 2, 'B'], array_slice($baris['MKB001'], 0, 5));
-        $this->assertSame(['2215644001', 'PENGALAMAN KERJA', 'Staf Akuntansi PT Contoh', 3, 'A'], array_slice($baris['MKB002'], 0, 5));
+        $this->assertSame(['2215644001', 'A', 'PENGALAMAN KERJA', 3, 'A'], array_slice($baris['MKB002'], 0, 5));
     }
 }

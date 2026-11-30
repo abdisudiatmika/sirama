@@ -104,8 +104,8 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
      * The prior-course columns for one recognised course. A transcript entry
      * (formal route) gives one row per prior course. Without one — no entry, or
      * only "-" placeholders — the course was recognised from experience or
-     * certificates: the code is the evidence type, the name what the student
-     * submitted, and the grade the student's own grade from Form 3.
+     * certificates: the code and the grade are the student's own grade from
+     * Form 3, and the name lists every kind of evidence used.
      *
      * @return list<array{kode: ?string, nama: ?string, sks: mixed, huruf: ?string}>
      */
@@ -136,11 +136,13 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
             $bukti->push([mb_strtoupper(trim($lama->jenis_bukti)), trim($lama->jenis_bukti)]);
         }
 
+        $huruf = $p->nilai_mandiri_huruf ?: null;
+
         return [[
-            'kode' => $bukti->pluck(0)->filter()->unique()->implode(' / ') ?: null,
-            'nama' => $bukti->pluck(1)->filter()->unique()->implode('; ') ?: null,
+            'kode' => $huruf,
+            'nama' => $bukti->pluck(0)->filter()->unique()->implode(', ') ?: null,
             'sks' => $p->mkAsal->first()?->sks_asal ?? $p->matakuliah->sks,
-            'huruf' => $p->nilai_mandiri_huruf ?: null,
+            'huruf' => $huruf,
         ]];
     }
 
