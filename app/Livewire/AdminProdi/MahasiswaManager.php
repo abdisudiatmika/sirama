@@ -12,6 +12,7 @@ use App\Models\Skema;
 use App\Models\User;
 use App\Services\Dokumen\DokumenMahasiswaService;
 use App\Services\NilaiAdminService;
+use App\Services\NimMassalService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -397,6 +398,61 @@ class MahasiswaManager extends Component
 
         $this->hasilImporNilai = $nilai->impor($mhs, $this->fileNilai->getRealPath(), Auth::id());
         $this->reset('fileNilai');
+    }
+
+    // ================= Ganti NIM massal =================
+
+    public bool $showNimModal = false;
+
+    public $fileNim = null;
+
+    /** @var array{rencana: list<array{id:int,lama:string,baru:string,nama:string}>, galat: list<string>, dilewati: int}|null */
+    public ?array $cekNim = null;
+
+    public ?string $pesanNim = null;
+
+    public function bukaGantiNim(): void
+    {
+        $this->reset(['fileNim', 'cekNim', 'pesanNim']);
+        $this->resetErrorBag();
+        $this->showNimModal = true;
+    }
+
+    public function tutupGantiNim(): void
+    {
+        $this->reset(['showNimModal', 'fileNim', 'cekNim']);
+    }
+
+    public function periksaNim(NimMassalService $nim): void
+    {
+        $this->validate(
+            ['fileNim' => ['required', 'file', 'mimes:xlsx', 'max:5120']],
+            ['fileNim.required' => 'Pilih file Excel terlebih dahulu.', 'fileNim.mimes' => 'Gunakan file .xlsx dari template.'],
+        );
+        $this->assertProdiAuthorized($this->prodiId);
+
+        $this->cekNim = $nim->periksa($this->prodiId, $this->fileNim->getRealPath());
+        $this->pesanNim = null;
+    }
+
+    public function simpanNim(NimMassalService $nim): void
+    {
+        $this->assertProdiAuthorized($this->prodiId);
+        if (! $this->cekNim || $this->cekNim['galat'] || ! $this->cekNim['rencana']) {
+            return;
+        }
+
+        // Re-check the uploaded file at save time, in case numbers changed since the preview.
+        $ulang = $nim->periksa($this->prodiId, $this->fileNim->getRealPath());
+        if ($ulang['galat']) {
+            $this->cekNim = $ulang;
+
+            return;
+        }
+
+        $jumlah = $nim->simpan($ulang['rencana']);
+        $this->reset(['showNimModal', 'fileNim', 'cekNim']);
+        $this->pesanNim = "{$jumlah} NIM mahasiswa berhasil diganti.";
     }
 
     public function render()

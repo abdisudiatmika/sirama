@@ -9,6 +9,7 @@ use App\Http\Controllers\AdminProdi\RekapitulasiExcelController;
 use App\Http\Controllers\AdminProdi\RekapitulasiPdfController;
 use App\Http\Controllers\AdminProdi\TemplateNilaiController;
 use App\Http\Controllers\AdminProdi\TemplateNilaiMassalController;
+use App\Http\Controllers\AdminProdi\TemplateNimController;
 use App\Livewire\AdminProdi\ArsipSistemLama;
 use App\Livewire\AdminProdi\AsesorDirectory;
 use App\Livewire\AdminProdi\Dashboard;
@@ -33,6 +34,7 @@ Route::middleware(['auth', 'role:admin_prodi'])
         Route::get('/asesor/{asesor}/tanda-tangan', [AsesorController::class, 'tandaTangan'])->name('asesor.ttd');
         Route::get('/asesor/{asesor}/tanda-tangan/unduh', [AsesorController::class, 'unduhTandaTangan'])->name('asesor.ttd-unduh');
         Route::get('/mahasiswa', MahasiswaManager::class)->name('mahasiswa');
+        Route::get('/mahasiswa/template-nim', TemplateNimController::class)->name('mahasiswa.template-nim');
         Route::get('/mahasiswa/{mahasiswa}/form/{nomor}', FormulirWordController::class)->whereNumber('nomor')->name('mahasiswa.formulir');
         Route::get('/mahasiswa/{mahasiswa}/unduh-semua', DokumenZipController::class)->name('mahasiswa.dokumen-zip');
         Route::get('/arsip-lama', ArsipSistemLama::class)->name('arsip-lama');

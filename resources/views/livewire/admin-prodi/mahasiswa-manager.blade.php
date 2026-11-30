@@ -2,6 +2,10 @@
     <x-page-header title="Mahasiswa" subtitle="Kelola akun mahasiswa RPL, skema yang diikuti, dan penugasan asesor.">
         <x-slot:actions>
             <x-prodi-switcher :options="$prodiOptions" :selected="$prodiId" />
+            <button wire:click="bukaGantiNim" class="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
+                Ganti NIM Massal
+            </button>
             <button wire:click="tambah" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
@@ -10,6 +14,10 @@
             </button>
         </x-slot:actions>
     </x-page-header>
+
+    @if ($pesanNim)
+        <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ $pesanNim }}</div>
+    @endif
 
     @if ($generatedPassword)
         <div class="mb-6 flex items-start justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-sm text-amber-900">
@@ -363,4 +371,65 @@
             </x-slot:footer>
         </x-slide-over>
     @endif
+
+    <x-modal :show="$showNimModal" title="Ganti NIM Massal" max-width="2xl">
+        <div class="space-y-4">
+            <ol class="list-decimal space-y-1 pl-5 text-sm text-slate-600">
+                <li>Unduh template: berisi semua mahasiswa prodi ini, yang masih ber-NIM <span class="font-mono">LEGACY-</span> di atas.</li>
+                <li>Isi kolom <b>NIM Baru</b> hanya untuk mahasiswa yang NIM-nya diganti. Baris yang kosong tidak diubah.</li>
+                <li>Unggah file, periksa daftarnya, lalu simpan. Untuk satu mahasiswa saja, bisa juga lewat tombol <b>Ubah</b>.</li>
+            </ol>
+
+            <a href="{{ route('admin-prodi.mahasiswa.template-nim', ['prodi' => $prodiId]) }}" class="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" /></svg>
+                Unduh Template Excel
+            </a>
+
+            <form wire:submit="periksaNim" class="flex flex-wrap items-start gap-3">
+                <div class="min-w-0 flex-1">
+                    <input wire:model="fileNim" type="file" accept=".xlsx" class="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-indigo-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-indigo-700 hover:file:bg-indigo-100">
+                    @error('fileNim') <p class="mt-1 text-sm text-rose-600">{{ $message }}</p> @enderror
+                </div>
+                <button type="submit" wire:loading.attr="disabled" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50">Periksa File</button>
+            </form>
+
+            @if ($cekNim)
+                @if ($cekNim['galat'])
+                    <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">
+                        <p class="font-semibold">File belum bisa disimpan, perbaiki dulu:</p>
+                        <ul class="mt-1 list-disc pl-5">
+                            @foreach ($cekNim['galat'] as $g)
+                                <li>{{ $g }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                @if ($cekNim['rencana'])
+                    <div>
+                        <p class="mb-2 text-sm text-slate-600"><b>{{ count($cekNim['rencana']) }}</b> NIM akan diganti{{ $cekNim['dilewati'] ? ' · '.$cekNim['dilewati'].' baris tidak diubah' : '' }}.</p>
+                        <div class="max-h-64 overflow-y-auto rounded-lg border border-slate-200">
+                            <table class="w-full text-left text-sm">
+                                <thead class="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-3 py-2">Nama</th><th class="px-3 py-2">NIM Sekarang</th><th class="px-3 py-2">NIM Baru</th></tr></thead>
+                                <tbody class="divide-y divide-slate-100">
+                                    @foreach ($cekNim['rencana'] as $r)
+                                        <tr><td class="px-3 py-1.5">{{ $r['nama'] }}</td><td class="px-3 py-1.5 font-mono text-slate-500">{{ $r['lama'] }}</td><td class="px-3 py-1.5 font-mono font-semibold text-slate-900">{{ $r['baru'] }}</td></tr>
+                                    @endforeach
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                @elseif (! $cekNim['galat'])
+                    <p class="text-sm text-slate-500">Tidak ada NIM baru yang diisi di file ini.</p>
+                @endif
+            @endif
+
+            <div class="flex justify-end gap-3 pt-2">
+                <button type="button" wire:click="tutupGantiNim" class="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Tutup</button>
+                @if ($cekNim && $cekNim['rencana'] && ! $cekNim['galat'])
+                    <button type="button" wire:click="simpanNim" wire:confirm="Ganti {{ count($cekNim['rencana']) }} NIM mahasiswa sekarang?" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500">Simpan NIM</button>
+                @endif
+            </div>
+        </div>
+    </x-modal>
 </div>
