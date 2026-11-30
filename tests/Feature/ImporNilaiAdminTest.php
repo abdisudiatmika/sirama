@@ -296,4 +296,36 @@ class ImporNilaiAdminTest extends TestCase
         $this->mahasiswa->pendidikanTerakhir()->update(['nama_pt' => 'Universitas X', 'program' => 'S1']);
         $this->assertStringContainsString(': S1<', $xml(8));
     }
+
+    public function test_form8_direkognisi_hanya_bila_sk_dan_isian_transkrip(): void
+    {
+        [$biaya, $pajak] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
+        $tambah = Matakuliah::create(['prodi_id' => $this->mahasiswa->prodi_id, 'kode' => 'MKB003', 'nama' => 'Auditing', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $this->mahasiswa->skema->matakuliah()->attach($tambah->id, ['direkognisi' => true]);
+        $pAudit = PengajuanMk::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $tambah->id, 'nilai_mandiri_angka' => 80, 'nilai_mandiri_huruf' => 'AB']);
+
+        $pengajuan = PengajuanMk::where('mahasiswa_id', $this->mahasiswa->id)->get()->keyBy('matakuliah_id');
+        // Akuntansi Biaya: SK yes + transcript -> recognised with the transcript's SKS and grade.
+        $pengajuan[$biaya->id]->mkAsal()->create(['kode_asal' => 'AK1', 'nama_mk_asal' => 'Biaya I', 'sks_asal' => 2, 'nilai_huruf_asal' => 'B', 'cpmk_asal' => '-']);
+        // Auditing: transcript but SK says no -> not recognised.
+        $pAudit->mkAsal()->create(['kode_asal' => 'AU1', 'nama_mk_asal' => 'Audit I', 'sks_asal' => 3, 'nilai_huruf_asal' => 'A', 'cpmk_asal' => '-']);
+        foreach ([$biaya->id => 'Direkognisi', $pajak->id => 'Direkognisi', $tambah->id => 'Tidak Direkognisi'] as $mk => $status) {
+            HasilPleno::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $mk, 'status' => $status, 'nilai_huruf' => 'A']);
+        }
+
+        $dokumen = app(DokumenMahasiswaService::class);
+        $zip = new \ZipArchive;
+        $zip->open($dokumen->simpanFormulir($dokumen->generator(8), Mahasiswa::find($this->mahasiswa->id)));
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        preg_match_all('/<w:tr[ >].*?<\/w:tr>/s', $xml, $baris);
+        $teks = fn ($tr) => implode('|', array_map(fn ($tc) => strip_tags(str_replace('</w:t>', '', $tc)), preg_split('/<w:tc>/', $tr)));
+        $cari = fn ($nama) => $teks(collect($baris[0])->first(fn ($tr) => str_contains($tr, '>'.$nama.'<')));
+
+        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|2\|\|B\|Direkognisi/', $cari('Akuntansi Biaya'));
+        $this->assertMatchesRegularExpression('/Perpajakan\|\|\|\|Tidak Direkognisi\|Tidak ada isian SKS/', $cari('Perpajakan'));
+        $this->assertMatchesRegularExpression('/Auditing\|\|\|\|Tidak Direkognisi/', $cari('Auditing'));
+        $this->assertStringContainsString('Total: 2 SKS', $xml);
+    }
 }

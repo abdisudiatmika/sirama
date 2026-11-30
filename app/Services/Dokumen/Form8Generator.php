@@ -3,6 +3,7 @@
 namespace App\Services\Dokumen;
 
 use App\Models\Mahasiswa;
+use App\Models\MkAsal;
 use App\Models\PendidikanTerakhir;
 use App\Models\PengajuanMk;
 use App\Services\RekapitulasiService;
@@ -110,22 +111,31 @@ class Form8Generator extends FormulirWord
 
         foreach ($baris as $i => $r) {
             $mk = $r->matakuliah;
-            $diakui = $r->status === 'Direkognisi';
+            $transkrip = $this->transkrip($r);
+            // Recognised only when the pleno/SK recognises it AND the student entered the
+            // transcript's SKS and grade; the printed SKS and grade are that transcript entry.
+            $diakui = $r->status === 'Direkognisi' && $transkrip !== null;
+            $status = match (true) {
+                $diakui => 'Direkognisi',
+                $r->status === null && $r->pengajuan !== null => '',
+                default => 'Tidak Direkognisi',
+            };
             $jalur = $r->pengajuan ? $this->jalur($r->pengajuan) : null;
+            $sks = $diakui ? (int) $transkrip->sks_asal : null;
 
             if ($diakui && $jalur) {
-                $total[$jalur] += (int) $mk->sks;
+                $total[$jalur] += $sks;
             }
 
             $tabel->addRow(null, ['cantSplit' => true]);
             $tabel->addCell($k['no'])->addText((string) ($i + 1), self::TEKS, self::TENGAH);
             $tabel->addCell($k['kode'])->addText($mk->kode, self::TEKS, ['spaceAfter' => 0]);
             $tabel->addCell($k['nama'])->addText($mk->nama, self::TEKS, ['spaceAfter' => 0]);
-            $tabel->addCell($k['transfer'])->addText($diakui && $jalur === 'transfer' ? (string) $mk->sks : '', self::TEKS, self::TENGAH);
-            $tabel->addCell($k['perolehan'])->addText($diakui && $jalur === 'perolehan' ? (string) $mk->sks : '', self::TEKS, self::TENGAH);
-            $tabel->addCell($k['huruf'])->addText((string) $r->huruf, self::TEKS, self::TENGAH);
-            $tabel->addCell($k['status'])->addText((string) $r->status, self::TEKS, self::TENGAH);
-            $tabel->addCell($k['keterangan'])->addText($this->keterangan($r), ['size' => 8], ['spaceAfter' => 0]);
+            $tabel->addCell($k['transfer'])->addText($diakui && $jalur === 'transfer' ? (string) $sks : '', self::TEKS, self::TENGAH);
+            $tabel->addCell($k['perolehan'])->addText($diakui && $jalur === 'perolehan' ? (string) $sks : '', self::TEKS, self::TENGAH);
+            $tabel->addCell($k['huruf'])->addText($diakui ? strtoupper((string) $transkrip->nilai_huruf_asal) : '', self::TEKS, self::TENGAH);
+            $tabel->addCell($k['status'])->addText($status, self::TEKS, self::TENGAH);
+            $tabel->addCell($k['keterangan'])->addText($this->keterangan($r, $transkrip), ['size' => 8], ['spaceAfter' => 0]);
         }
 
         $tebal = ['bold' => true, 'size' => 10];
@@ -149,6 +159,12 @@ class Form8Generator extends FormulirWord
         return $p->program ?: (filled($p->nama_pt) ? 'D3' : 'SMA/SMK');
     }
 
+    /** The student's transcript entry for this course (SKS and grade both filled), if any. */
+    private function transkrip(object $r): ?MkAsal
+    {
+        return $r->pengajuan?->mkAsal->first(fn (MkAsal $a) => filled($a->sks_asal) && filled($a->nilai_huruf_asal));
+    }
+
     /** 'transfer' when the formal route applies (Form 6), otherwise 'perolehan' (Form 7). */
     private function jalur(PengajuanMk $pengajuan): string
     {
@@ -159,11 +175,15 @@ class Form8Generator extends FormulirWord
         return $formal ? 'transfer' : 'perolehan';
     }
 
-    private function keterangan(object $r): string
+    private function keterangan(object $r, ?MkAsal $transkrip): string
     {
         // Not submitted, or outside the scheme: the status column already says Tidak Direkognisi.
         if (! $r->pengajuan) {
             return '';
+        }
+
+        if ($r->status === 'Direkognisi' && ! $transkrip) {
+            return 'Tidak ada isian SKS & nilai transkrip';
         }
 
         if ($r->status || $r->rata_rata === null) {
