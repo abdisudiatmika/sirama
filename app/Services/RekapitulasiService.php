@@ -101,12 +101,6 @@ class RekapitulasiService
     {
         $pendidikan = $mahasiswa->pendidikanTerakhir;
 
-        if (! $pendidikan) {
-            return '—';
-        }
-
-        $institusi = filled($pendidikan->nama_pt) ? $pendidikan->nama_pt : $pendidikan->nama_sekolah;
-
-        return trim(($pendidikan->program ? $pendidikan->program.' ' : '').$institusi);
+        return $pendidikan ? $pendidikan->labelJenjang() : '—';
     }
 }

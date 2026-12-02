@@ -49,7 +49,9 @@ class Form8Generator extends FormulirWord
             ['No HP', $b?->telp_rumah_hp],
             ['e-mail', $b->email ?? $mahasiswa->user->email],
             ['Jenis Pendidikan sebelumnya', $this->jenisPendidikan($p)],
-            ['Program Pendidikan sebelumnya', $p ? collect([$p->jurusan_prodi, filled($p->nama_pt) ? $p->nama_pt : $p->nama_sekolah])->filter()->implode(', ') : null],
+            ['Program Pendidikan sebelumnya', $p ? ($p->jenjangTerakhir() === 'SMA/SMK' || blank($p->nama_pt)
+                ? $p->nama_sekolah
+                : collect([$p->jurusan_prodi, $p->nama_pt])->filter()->implode(', ')) : null],
         ] as [$label, $nilai]) {
             $identitas->addRow();
             $identitas->addCell(3300)->addText($label, [], ['spaceAfter' => 0]);
@@ -147,17 +149,10 @@ class Form8Generator extends FormulirWord
         $tabel->addCell($k['huruf'] + $k['status'] + $k['keterangan'], ['gridSpan' => 3])->addText('SKS diakui: '.$total['diakui'].' SKS', $tebal, ['spaceAfter' => 0]);
     }
 
-    /**
-     * From Form 1: the programme filled in (D3/D4/S1/S2); a college named without
-     * a programme counts as D3, and no college at all means SMA/SMK.
-     */
+    /** From Form 1: the level the student chose (or inferred for older data). */
     private function jenisPendidikan(?PendidikanTerakhir $p): ?string
     {
-        if (! $p) {
-            return null;
-        }
-
-        return $p->program ?: (filled($p->nama_pt) ? 'D3' : 'SMA/SMK');
+        return $p?->jenjangTerakhir();
     }
 
     /** The student's transcript entry for this course (SKS and grade both filled), if any. */

@@ -116,7 +116,7 @@ class NimMassalDanSiakadTest extends TestCase
             ->call('periksaNim')
             ->assertSee('2215644001')
             ->call('simpanNim')
-            ->assertSet('pesanNim', '1 NIM mahasiswa berhasil diganti.');
+            ->assertSet('pesanNim', 'Data 1 mahasiswa berhasil diperbarui.');
 
         $this->assertSame('2215644001', $a->fresh()->nim);
         $this->actingAs($admin)->get(route('admin-prodi.mahasiswa.template-nim', ['prodi' => $this->prodi->id]))->assertOk();

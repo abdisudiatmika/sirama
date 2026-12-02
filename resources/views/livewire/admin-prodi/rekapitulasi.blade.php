@@ -36,14 +36,6 @@
                 <div class="flex"><span class="w-40 flex-shrink-0 text-slate-500">No HP</span><span class="font-medium text-slate-900">: {{ $mahasiswa->biodata->telp_rumah_hp ?? '—' }}</span></div>
                 <div class="flex"><span class="w-40 flex-shrink-0 text-slate-500">Alamat</span><span class="font-medium text-slate-900">: {{ $mahasiswa->biodata->alamat_rumah ?? '—' }}</span></div>
                 <div class="flex"><span class="w-40 flex-shrink-0 text-slate-500">Email</span><span class="font-medium text-slate-900">: {{ $mahasiswa->biodata->email ?? $mahasiswa->user->email }}</span></div>
-                @php
-                    $pendidikan = $mahasiswa->pendidikanTerakhir;
-                    $jenjangLabel = '—';
-                    if ($pendidikan) {
-                        $institusi = filled($pendidikan->nama_pt) ? $pendidikan->nama_pt : $pendidikan->nama_sekolah;
-                        $jenjangLabel = trim(($pendidikan->program ? $pendidikan->program.' ' : '').$institusi);
-                    }
-                @endphp
                 <div class="flex sm:col-span-2"><span class="w-40 flex-shrink-0 text-slate-500">Jenjang Pendidikan Sebelumnya</span><span class="font-medium text-slate-900">: {{ $jenjangLabel }}</span></div>
             </div>
         </div>

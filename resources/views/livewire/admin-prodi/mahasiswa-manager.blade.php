@@ -4,7 +4,7 @@
             <x-prodi-switcher :options="$prodiOptions" :selected="$prodiId" />
             <button wire:click="bukaGantiNim" class="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm ring-1 ring-inset ring-slate-300 hover:bg-slate-50">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" /></svg>
-                Ganti NIM Massal
+                Ubah NIM / Jenjang Massal
             </button>
             <button wire:click="tambah" class="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -194,6 +194,23 @@
                 </div>
             </div>
 
+            @if ($editingId)
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-slate-700">Jenjang Pendidikan Terakhir</label>
+                    @if ($adaPendidikan)
+                        <select wire:model="jenjangPendidikan" class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 sm:w-72">
+                            <option value="">— Belum ditentukan —</option>
+                            @foreach (\App\Models\PendidikanTerakhir::JENJANG as $j)
+                                <option value="{{ $j }}">{{ $j }}</option>
+                            @endforeach
+                        </select>
+                        <p class="mt-1 text-xs text-slate-500">Dicetak di Form 6, 7, 8 dan rekap. Bila kosong, sistem memakai isian Program/perguruan tinggi di Form 1.</p>
+                    @else
+                        <p class="text-sm text-slate-500">Mahasiswa belum mengisi data pendidikan di Form 1.</p>
+                    @endif
+                </div>
+            @endif
+
             @unless ($editingId)
                 <p class="text-xs text-slate-500">Password awal akan dibuat otomatis dan ditampilkan setelah akun disimpan.</p>
             @endunless
@@ -372,11 +389,11 @@
         </x-slide-over>
     @endif
 
-    <x-modal :show="$showNimModal" title="Ganti NIM Massal" max-width="2xl">
+    <x-modal :show="$showNimModal" title="Ubah NIM & Jenjang Pendidikan Massal" max-width="3xl">
         <div class="space-y-4">
             <ol class="list-decimal space-y-1 pl-5 text-sm text-slate-600">
                 <li>Unduh template: berisi semua mahasiswa prodi ini, yang masih ber-NIM <span class="font-mono">LEGACY-</span> di atas.</li>
-                <li>Isi kolom <b>NIM Baru</b> hanya untuk mahasiswa yang NIM-nya diganti. Baris yang kosong tidak diubah.</li>
+                <li>Isi <b>NIM Baru</b> dan/atau <b>Jenjang Baru</b> (SMA/SMK, D1, D2, D3, D4, S1, S2) hanya untuk yang diubah. Yang kosong tidak diubah. Kolom <i>Jenjang Sekarang</i> bertanda "(perkiraan)" belum pernah dipastikan.</li>
                 <li>Unggah file, periksa daftarnya, lalu simpan. Untuk satu mahasiswa saja, bisa juga lewat tombol <b>Ubah</b>.</li>
             </ol>
 
@@ -407,27 +424,32 @@
 
                 @if ($cekNim['rencana'])
                     <div>
-                        <p class="mb-2 text-sm text-slate-600"><b>{{ count($cekNim['rencana']) }}</b> NIM akan diganti{{ $cekNim['dilewati'] ? ' · '.$cekNim['dilewati'].' baris tidak diubah' : '' }}.</p>
+                        <p class="mb-2 text-sm text-slate-600"><b>{{ count($cekNim['rencana']) }}</b> mahasiswa akan diubah{{ $cekNim['dilewati'] ? ' · '.$cekNim['dilewati'].' baris tidak diubah' : '' }}.</p>
                         <div class="max-h-64 overflow-y-auto rounded-lg border border-slate-200">
                             <table class="w-full text-left text-sm">
-                                <thead class="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-3 py-2">Nama</th><th class="px-3 py-2">NIM Sekarang</th><th class="px-3 py-2">NIM Baru</th></tr></thead>
+                                <thead class="sticky top-0 bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-3 py-2">Nama</th><th class="px-3 py-2">NIM Sekarang</th><th class="px-3 py-2">NIM Baru</th><th class="px-3 py-2">Jenjang</th></tr></thead>
                                 <tbody class="divide-y divide-slate-100">
                                     @foreach ($cekNim['rencana'] as $r)
-                                        <tr><td class="px-3 py-1.5">{{ $r['nama'] }}</td><td class="px-3 py-1.5 font-mono text-slate-500">{{ $r['lama'] }}</td><td class="px-3 py-1.5 font-mono font-semibold text-slate-900">{{ $r['baru'] }}</td></tr>
+                                        <tr>
+                                            <td class="px-3 py-1.5">{{ $r['nama'] }}</td>
+                                            <td class="px-3 py-1.5 font-mono text-slate-500">{{ $r['lama'] }}</td>
+                                            <td class="px-3 py-1.5 font-mono font-semibold text-slate-900">{{ $r['baru'] !== $r['lama'] ? $r['baru'] : '—' }}</td>
+                                            <td class="px-3 py-1.5">@if ($r['jenjang_baru'] ?? null)<span class="text-slate-400">{{ $r['jenjang_lama'] ?: 'kosong' }} →</span> <b>{{ $r['jenjang_baru'] }}</b>@else — @endif</td>
+                                        </tr>
                                     @endforeach
                                 </tbody>
                             </table>
                         </div>
                     </div>
                 @elseif (! $cekNim['galat'])
-                    <p class="text-sm text-slate-500">Tidak ada NIM baru yang diisi di file ini.</p>
+                    <p class="text-sm text-slate-500">Tidak ada NIM atau jenjang baru yang diisi di file ini.</p>
                 @endif
             @endif
 
             <div class="flex justify-end gap-3 pt-2">
                 <button type="button" wire:click="tutupGantiNim" class="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Tutup</button>
                 @if ($cekNim && $cekNim['rencana'] && ! $cekNim['galat'])
-                    <button type="button" wire:click="simpanNim" wire:confirm="Ganti {{ count($cekNim['rencana']) }} NIM mahasiswa sekarang?" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500">Simpan NIM</button>
+                    <button type="button" wire:click="simpanNim" wire:confirm="Simpan perubahan untuk {{ count($cekNim['rencana']) }} mahasiswa sekarang?" class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500">Simpan Perubahan</button>
                 @endif
             </div>
         </div>

@@ -6,6 +6,7 @@ use App\Models\Bukti;
 use App\Models\Cpmk;
 use App\Models\Mahasiswa;
 use App\Models\MkAsal;
+use App\Models\PendidikanTerakhir;
 use App\Models\PengajuanMk;
 use App\Models\Pernyataan;
 use App\Models\SelfAssessment;
@@ -61,6 +62,9 @@ class Wizard extends Component
     public string $jurusan_prodi = '';
 
     public ?string $program = null;
+
+    /** Highest previous education (SMA/SMK, D1–S2); drives the forms that print it. */
+    public ?string $jenjang = null;
 
     public ?int $tahun_lulus_pt = null;
 
@@ -205,6 +209,7 @@ class Wizard extends Component
             $this->nama_pt = (string) $pendidikan->nama_pt;
             $this->jurusan_prodi = (string) $pendidikan->jurusan_prodi;
             $this->program = $pendidikan->program;
+            $this->jenjang = $pendidikan->jenjang ?: $pendidikan->program;
             $this->tahun_lulus_pt = $pendidikan->tahun_lulus_pt;
         }
     }
@@ -227,16 +232,19 @@ class Wizard extends Component
             'nama_sekolah' => ['required', 'string', 'max:150'],
             'alamat_sekolah' => ['nullable', 'string'],
             'tahun_lulus_sekolah' => ['required', 'integer', 'min:1970', 'max:'.now()->year],
-            'nama_pt' => ['nullable', 'string', 'max:150'],
+            'jenjang' => ['required', Rule::in(PendidikanTerakhir::JENJANG)],
+            // A college level needs the college itself.
+            'nama_pt' => ['nullable', 'required_unless:jenjang,SMA/SMK', 'string', 'max:150'],
             'jurusan_prodi' => ['nullable', 'string', 'max:150'],
-            'program' => ['nullable', 'in:D3,D4,S1,S2'],
             'tahun_lulus_pt' => ['nullable', 'integer', 'min:1970', 'max:'.now()->year],
         ];
     }
 
     public function simpanForm1(bool $lanjut = true): void
     {
-        $data = $this->validate($this->rulesForm1());
+        $data = $this->validate($this->rulesForm1(), [
+            'nama_pt.required_unless' => 'Isi nama perguruan tinggi untuk jenjang '.$this->jenjang.'.',
+        ], ['jenjang' => 'jenjang pendidikan terakhir']);
 
         $mhs = $this->mhs();
 
@@ -261,7 +269,9 @@ class Wizard extends Component
             'tahun_lulus_sekolah' => $data['tahun_lulus_sekolah'],
             'nama_pt' => $data['nama_pt'],
             'jurusan_prodi' => $data['jurusan_prodi'],
-            'program' => $data['program'],
+            'jenjang' => $data['jenjang'],
+            // Form 1 still prints the college programme; it follows the chosen level.
+            'program' => in_array($data['jenjang'], ['D3', 'D4', 'S1', 'S2'], true) ? $data['jenjang'] : null,
             'tahun_lulus_pt' => $data['tahun_lulus_pt'],
         ]);
 

@@ -142,6 +142,17 @@
                         <h4 class="text-sm font-semibold text-slate-700">B. Data Pendidikan Terakhir</h4>
                         <p class="mt-1 text-xs text-slate-500">Fotokopi ijazah dan transkrip nilai dilampirkan sebagai bukti pada Form 2.</p>
                         <div class="mt-3 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                            <div class="sm:col-span-2">
+                                <label class="mb-1.5 block text-sm font-medium text-slate-700">Jenjang Pendidikan Terakhir <span class="text-rose-500">*</span></label>
+                                <select wire:model.live="jenjang" @disabled($readOnly) class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 disabled:bg-slate-50 sm:w-72">
+                                    <option value="">— Pilih jenjang —</option>
+                                    @foreach (\App\Models\PendidikanTerakhir::JENJANG as $j)
+                                        <option value="{{ $j }}">{{ $j === 'SMA/SMK' ? 'SMA/SMK sederajat' : $j }}</option>
+                                    @endforeach
+                                </select>
+                                <p class="mt-1 text-xs text-slate-500">Pendidikan tertinggi yang sudah Anda tamatkan. Bila D1–S2, isi juga data perguruan tinggi di bawah.</p>
+                                @error('jenjang') <p class="mt-1.5 text-sm text-rose-600">{{ $message }}</p> @enderror
+                            </div>
                             <div>
                                 <label class="mb-1.5 block text-sm font-medium text-slate-700">Nama Sekolah (SMA/sederajat)</label>
                                 <input wire:model="nama_sekolah" type="text" @disabled($readOnly) class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 disabled:bg-slate-50">
@@ -160,20 +171,11 @@
                             <div>
                                 <label class="mb-1.5 block text-sm font-medium text-slate-700">Nama Perguruan Tinggi</label>
                                 <input wire:model="nama_pt" type="text" @disabled($readOnly) class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 disabled:bg-slate-50">
+                                @error('nama_pt') <p class="mt-1.5 text-sm text-rose-600">{{ $message }}</p> @enderror
                             </div>
                             <div>
                                 <label class="mb-1.5 block text-sm font-medium text-slate-700">Jurusan / Program Studi</label>
                                 <input wire:model="jurusan_prodi" type="text" @disabled($readOnly) class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 disabled:bg-slate-50">
-                            </div>
-                            <div>
-                                <label class="mb-1.5 block text-sm font-medium text-slate-700">Program</label>
-                                <select wire:model="program" @disabled($readOnly) class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600 disabled:bg-slate-50">
-                                    <option value="">—</option>
-                                    <option value="D3">D3</option>
-                                    <option value="D4">D4</option>
-                                    <option value="S1">S1</option>
-                                    <option value="S2">S2</option>
-                                </select>
                             </div>
                             <div>
                                 <label class="mb-1.5 block text-sm font-medium text-slate-700">Tahun Lulus Perguruan Tinggi</label>

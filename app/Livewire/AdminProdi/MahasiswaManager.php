@@ -6,6 +6,7 @@ use App\Livewire\Concerns\InteractsWithProdiContext;
 use App\Livewire\Concerns\WithBarisPerHalaman;
 use App\Models\Asesor;
 use App\Models\Mahasiswa;
+use App\Models\PendidikanTerakhir;
 use App\Models\PengembalianBerkas;
 use App\Models\PenugasanAsesor;
 use App\Models\Skema;
@@ -44,6 +45,11 @@ class MahasiswaManager extends Component
     public int $tahun_masuk;
 
     public ?int $skema_id = null;
+
+    /** Previous education level, editable only once the student has entered Form 1's education. */
+    public ?string $jenjangPendidikan = null;
+
+    public bool $adaPendidikan = false;
 
     public string $search = '';
 
@@ -141,6 +147,8 @@ class MahasiswaManager extends Component
         $this->nim = $mhs->nim;
         $this->tahun_masuk = $mhs->tahun_masuk;
         $this->skema_id = $mhs->skema_id;
+        $this->adaPendidikan = (bool) $mhs->pendidikanTerakhir;
+        $this->jenjangPendidikan = $mhs->pendidikanTerakhir?->jenjang;
         $this->showModal = true;
     }
 
@@ -160,6 +168,10 @@ class MahasiswaManager extends Component
                 'tahun_masuk' => $data['tahun_masuk'],
                 'skema_id' => $data['skema_id'],
             ]);
+            if ($mhs->pendidikanTerakhir && $this->jenjangPendidikan !== $mhs->pendidikanTerakhir->jenjang) {
+                abort_unless($this->jenjangPendidikan === null || in_array($this->jenjangPendidikan, PendidikanTerakhir::JENJANG, true), 422);
+                $mhs->pendidikanTerakhir->update(['jenjang' => $this->jenjangPendidikan ?: null]);
+            }
             session()->flash('success', 'Data mahasiswa berhasil diperbarui.');
             $this->closeModal();
 
@@ -223,7 +235,7 @@ class MahasiswaManager extends Component
 
     private function resetForm(): void
     {
-        $this->reset(['editingId', 'name', 'username', 'email', 'nim', 'skema_id']);
+        $this->reset(['editingId', 'name', 'username', 'email', 'nim', 'skema_id', 'jenjangPendidikan', 'adaPendidikan']);
         $this->tahun_masuk = (int) now()->year;
         $this->resetErrorBag();
     }
@@ -452,7 +464,7 @@ class MahasiswaManager extends Component
 
         $jumlah = $nim->simpan($ulang['rencana']);
         $this->reset(['showNimModal', 'fileNim', 'cekNim']);
-        $this->pesanNim = "{$jumlah} NIM mahasiswa berhasil diganti.";
+        $this->pesanNim = "Data {$jumlah} mahasiswa berhasil diperbarui.";
     }
 
     public function render()
