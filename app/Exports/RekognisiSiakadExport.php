@@ -111,8 +111,7 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
      */
     private function daftarAsal(PengajuanMk $p): array
     {
-        $kosong = fn ($v) => preg_match('/^[\s\-–—.]*$/u', (string) $v) === 1;
-        $transkrip = $p->mkAsal->reject(fn ($a) => $kosong($a->kode_asal) && $kosong($a->nama_mk_asal));
+        $transkrip = $p->mkAsal->filter(fn ($a) => $a->berisi());
 
         if ($transkrip->isNotEmpty()) {
             return $transkrip->map(fn ($a) => [

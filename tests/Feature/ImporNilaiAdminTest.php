@@ -368,4 +368,24 @@ class ImporNilaiAdminTest extends TestCase
         $this->artisan('sirama:perbarui-status-berkas')->expectsOutputToContain('1 berkas ditandai')->assertSuccessful();
         $this->assertSame('selesai_dinilai', $this->mahasiswa->fresh()->status_berkas);
     }
+
+    public function test_form6_hasil_kosong_bila_mk_asal_hanya_strip(): void
+    {
+        [$biaya, $pajak] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
+        $pengajuan = PengajuanMk::where('mahasiswa_id', $this->mahasiswa->id)->get()->keyBy('matakuliah_id');
+        $pengajuan[$biaya->id]->mkAsal()->create(['kode_asal' => 'AK1', 'nama_mk_asal' => 'Biaya I', 'cpmk_asal' => '-']);
+        $pengajuan[$pajak->id]->mkAsal()->create(['kode_asal' => '-', 'nama_mk_asal' => '-', 'cpmk_asal' => '-']);
+        foreach ($pengajuan as $p) {
+            Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $this->asesor[1]->id, 'jenis' => 'formal', 'nilai' => 85, 'nilai_akhir' => 85]);
+        }
+
+        $dokumen = app(DokumenMahasiswaService::class);
+        $zip = new \ZipArchive;
+        $zip->open($dokumen->simpanFormulir($dokumen->generator(6), Mahasiswa::find($this->mahasiswa->id)));
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        // Only the course with a real prior course shows a result.
+        $this->assertSame(1, substr_count($xml, '>Lulus<'));
+    }
 }

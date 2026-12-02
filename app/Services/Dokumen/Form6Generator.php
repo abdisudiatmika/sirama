@@ -76,7 +76,10 @@ class Form6Generator extends FormulirTransferSks
         }
 
         foreach ($pengajuan as $i => $p) {
-            $hasil = $this->hasil($p->penilaian, (int) $p->matakuliah->skor_minimum);
+            // Without a real prior course (none, or only "-") there is nothing transferred, so no result.
+            $hasil = $p->mkAsal->contains(fn ($a) => $a->berisi())
+                ? $this->hasil($p->penilaian, (int) $p->matakuliah->skor_minimum)
+                : null;
             // One row per prior course so its code, name and CP line up; the target-side
             // columns are merged down across them.
             $daftarAsal = $p->mkAsal->isEmpty() ? collect([null]) : $p->mkAsal->values();

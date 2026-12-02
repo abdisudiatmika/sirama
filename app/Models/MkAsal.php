@@ -22,4 +22,12 @@ class MkAsal extends Model
     {
         return $this->belongsTo(PengajuanMk::class);
     }
+
+    /** True when the prior course has a real code or name, not just "-" or blanks. */
+    public function berisi(): bool
+    {
+        $kosong = fn ($v) => preg_match('/^[\s\-–—.]*$/u', (string) $v) === 1;
+
+        return ! ($kosong($this->kode_asal) && $kosong($this->nama_mk_asal));
+    }
 }
