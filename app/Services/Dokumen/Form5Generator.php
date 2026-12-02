@@ -107,6 +107,7 @@ class Form5Generator extends FormulirWord
                 'bukti',
                 'lampiranLama',
                 'validasiCpmk',
+                'penilaian',
             ])
             ->get()
             ->filter(fn (PengajuanMk $p) => $mahasiswa->mkDirekognisi($p->matakuliah_id))
@@ -151,6 +152,10 @@ class Form5Generator extends FormulirWord
         $cpmkList = $pengajuan->matakuliah->cpmk;
         $selfPerCpmk = $pengajuan->selfAssessment->keyBy('cpmk_id');
         $vatmPerCpmk = $asesorId ? $pengajuan->validasiCpmk->where('asesor_id', $asesorId)->keyBy('cpmk_id') : collect();
+        // An assessor who scored this course but never ticked VATM themselves (legacy data,
+        // SK import or the admin's Excel) is shown as having validated every indicator.
+        $vatmOtomatis = $asesorId && $vatmPerCpmk->isEmpty()
+            && $pengajuan->penilaian->where('asesor_id', $asesorId)->contains(fn ($n) => $n->nilai_akhir !== null || $n->nilai !== null);
 
         if ($cpmkList->isEmpty()) {
             $tabel->addRow();
@@ -178,7 +183,7 @@ class Form5Generator extends FormulirWord
             }
 
             foreach (['valid', 'asli', 'terkini', 'memadai'] as $kolom) {
-                $tabel->addCell($l['vatm'])->addText($vatm?->{$kolom} ? self::CENTANG : '', $isi, $tengah);
+                $tabel->addCell($l['vatm'])->addText($vatmOtomatis || $vatm?->{$kolom} ? self::CENTANG : '', $isi, $tengah);
             }
         }
     }

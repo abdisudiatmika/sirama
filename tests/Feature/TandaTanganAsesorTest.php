@@ -5,11 +5,16 @@ namespace Tests\Feature;
 use App\Livewire\AdminProdi\AsesorDirectory;
 use App\Livewire\Asesor\Dashboard;
 use App\Models\Asesor;
+use App\Models\Cpmk;
 use App\Models\Mahasiswa;
+use App\Models\Matakuliah;
+use App\Models\PengajuanMk;
+use App\Models\Penilaian;
 use App\Models\PenugasanAsesor;
 use App\Models\Prodi;
 use App\Models\Skema;
 use App\Models\User;
+use App\Models\ValidasiCpmk;
 use App\Services\Dokumen\DokumenMahasiswaService;
 use App\Services\TandaTanganAsesorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -135,6 +140,40 @@ class TandaTanganAsesorTest extends TestCase
         $this->assertSame(['TTD-asesor-satu.png', 'TTD-dr-asesor-dua.jpg'], explode("\n", $this->isiZip($respon->baseResponse->getFile()->getPathname())));
 
         $this->actingAs($this->asesor->user)->get(route('admin-prodi.asesor.ttd-semua'))->assertForbidden();
+    }
+
+    public function test_form5_vatm_otomatis_bila_asesor_menilai_tanpa_mengisi_vatm(): void
+    {
+        $prodi = Prodi::first();
+        $skema = Skema::create(['prodi_id' => $prodi->id, 'nama' => 'Reguler', 'jenis' => 'RPL', 'tahun_akademik' => '2026/2027', 'is_aktif' => true]);
+        $mhs = Mahasiswa::create(['user_id' => User::factory()->create()->id, 'prodi_id' => $prodi->id, 'skema_id' => $skema->id, 'nim' => '2026010001', 'tahun_masuk' => 2026, 'status_berkas' => 'diajukan']);
+        $lain = Asesor::create(['user_id' => User::factory()->create()->id, 'is_aktif' => true]);
+        PenugasanAsesor::create(['mahasiswa_id' => $mhs->id, 'asesor_id' => $this->asesor->id, 'urutan' => 1, 'assigned_at' => now()]);
+        PenugasanAsesor::create(['mahasiswa_id' => $mhs->id, 'asesor_id' => $lain->id, 'urutan' => 2, 'assigned_at' => now()]);
+
+        $mk = Matakuliah::create(['prodi_id' => $prodi->id, 'kode' => 'MKB001', 'nama' => 'Akuntansi Biaya', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $skema->matakuliah()->attach($mk->id, ['direkognisi' => true]);
+        $cp1 = Cpmk::create(['matakuliah_id' => $mk->id, 'kode' => 'C1', 'deskripsi' => 'Satu', 'urutan' => 1]);
+        $cp2 = Cpmk::create(['matakuliah_id' => $mk->id, 'kode' => 'C2', 'deskripsi' => 'Dua', 'urutan' => 2]);
+        $p = PengajuanMk::create(['mahasiswa_id' => $mhs->id, 'matakuliah_id' => $mk->id, 'nilai_mandiri_angka' => 80, 'nilai_mandiri_huruf' => 'AB']);
+
+        // Assessor 1 scored (e.g. via Excel) but never ticked VATM; assessor 2 ticked only "valid" on one indicator.
+        Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $this->asesor->id, 'jenis' => 'informal', 'nilai' => 80, 'nilai_akhir' => 80]);
+        Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $lain->id, 'jenis' => 'informal', 'nilai' => 80, 'nilai_akhir' => 80]);
+        ValidasiCpmk::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $lain->id, 'cpmk_id' => $cp1->id, 'valid' => true]);
+
+        $dokumen = app(DokumenMahasiswaService::class);
+        $centang = function (int $varian) use ($dokumen, $mhs) {
+            $zip = new \ZipArchive;
+            $zip->open($dokumen->simpanFormulir($dokumen->generator(5)->denganVarian($varian), $mhs->fresh()));
+            $xml = $zip->getFromName('word/document.xml');
+            $zip->close();
+
+            return substr_count($xml, '>√<');
+        };
+
+        $this->assertSame(8, $centang(1)); // 2 indicators x 4 columns, filled automatically
+        $this->assertSame(1, $centang(2)); // the assessor's own ticks win
     }
 
     private function isiZip(string $path): string
