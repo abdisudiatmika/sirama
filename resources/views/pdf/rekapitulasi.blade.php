@@ -133,11 +133,16 @@
         <tr>
             <td></td>
             <td class="ttd-kanan">
-                <p>{{ config('rpl.institusi.alamat') }}, {{ now()->translatedFormat('d F Y') }}</p>
-                <p>Ketua Program Studi {{ $mahasiswa->prodi->nama }}</p>
-                <div class="ttd-space"></div>
-                <p class="ttd-nama">(.........................................)</p>
-                <p>NIP.</p>
+                <p>{{ config('rpl.institusi.kota') }}, {{ now()->translatedFormat('d F Y') }}</p>
+                @php $prodiTtd = $mahasiswa->prodi; $gambarTtd = $prodiTtd->ttdDataUri('kajur'); @endphp
+                <p>Ketua Jurusan{{ $prodiTtd->jurusan_nama ? ' '.$prodiTtd->jurusan_nama : '' }}</p>
+                @if ($gambarTtd)
+                    <img src="{{ $gambarTtd }}" alt="" style="height: 50px; margin: 2px 0;">
+                @else
+                    <div class="ttd-space"></div>
+                @endif
+                <p class="ttd-nama">{{ $prodiTtd->kajur_nama ?: '(.........................................)' }}</p>
+                <p>NIP. {{ $prodiTtd->kajur_nip }}</p>
             </td>
         </tr>
     </table>

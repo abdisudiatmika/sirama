@@ -55,6 +55,28 @@ abstract class FormulirWord
         return null;
     }
 
+    /**
+     * The coordinator's signature block (place and date, title, signature image,
+     * name and NIP), indented to the right. Name and NIP stay dotted until the
+     * admin fills them in the Penandatangan menu.
+     */
+    protected function blokKoordinator(Section $section, Mahasiswa $mahasiswa, int $indentasi): void
+    {
+        $prodi = $mahasiswa->prodi;
+        $p = ['indentation' => ['left' => $indentasi], 'spaceAfter' => 0, 'keepNext' => true];
+        $ttd = $prodi->pathTtd('koprodi');
+
+        $section->addText(config('rpl.institusi.kota').', '.now()->locale('id')->translatedFormat('d F Y'), [], $p + ['spaceBefore' => 360]);
+        $section->addText('Program Studi '.trim($this->namaJenjang($prodi->jenjang).' '.$prodi->nama), [], $p);
+        $section->addText('Koordinator,', [], $p + ['spaceAfter' => $ttd ? 60 : 1100]);
+        if ($ttd) {
+            // Inside an indented paragraph so the image lines up with the text above.
+            $section->addTextRun($p)->addImage($ttd, ['height' => 55]);
+        }
+        $section->addText($prodi->koprodi_nama ?: '(.........................................)', ['bold' => (bool) $prodi->koprodi_nama, 'underline' => $prodi->koprodi_nama ? 'single' : 'none'], $p);
+        $section->addText('NIP. '.($prodi->koprodi_nip ?? ''), [], ['indentation' => ['left' => $indentasi], 'spaceAfter' => 0]);
+    }
+
     protected function namaJenjang(?string $jenjang): string
     {
         return match ($jenjang) {

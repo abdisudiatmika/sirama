@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Livewire\AdminProdi\AsesorDirectory;
+use App\Livewire\AdminProdi\Penandatangan;
 use App\Livewire\Asesor\Dashboard;
 use App\Models\Asesor;
 use App\Models\Cpmk;
@@ -16,6 +17,7 @@ use App\Models\Skema;
 use App\Models\User;
 use App\Models\ValidasiCpmk;
 use App\Services\Dokumen\DokumenMahasiswaService;
+use App\Services\RekapitulasiService;
 use App\Services\TandaTanganAsesorService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -174,6 +176,48 @@ class TandaTanganAsesorTest extends TestCase
 
         $this->assertSame(8, $centang(1)); // 2 indicators x 4 columns, filled automatically
         $this->assertSame(1, $centang(2)); // the assessor's own ticks win
+    }
+
+    public function test_penandatangan_prodi_dicetak_di_form_6_8_dan_rekap(): void
+    {
+        $prodi = Prodi::first();
+        Livewire::actingAs($this->admin)->test(Penandatangan::class)
+            ->set('koprodi_nama', 'Dr. Koordinator AKM, M.Si.')
+            ->set('koprodi_nip', '198001012005011001')
+            ->set('jurusan_nama', 'Akuntansi')
+            ->set('kajur_nama', 'Dr. Ketua Jurusan, M.Ak.')
+            ->set('kajur_nip', '197501012000031002')
+            ->set('fileKoprodi', UploadedFile::fake()->image('koprodi.png', 300, 100))
+            ->set('fileKajur', UploadedFile::fake()->image('kajur.png', 300, 100))
+            ->call('simpan')
+            ->assertHasNoErrors()
+            ->assertSet('pesan', 'Data penandatangan Akuntansi Manajerial disimpan.');
+
+        $prodi->refresh();
+        $this->assertNotNull($prodi->pathTtd('koprodi'));
+        $this->actingAs($this->admin)->get(route('admin-prodi.penandatangan.ttd', [$prodi, 'kajur']))->assertOk();
+
+        $skema = Skema::create(['prodi_id' => $prodi->id, 'nama' => 'Reguler', 'jenis' => 'RPL', 'tahun_akademik' => '2026/2027', 'is_aktif' => true]);
+        $mhs = Mahasiswa::create(['user_id' => User::factory()->create()->id, 'prodi_id' => $prodi->id, 'skema_id' => $skema->id, 'nim' => '2026010001', 'tahun_masuk' => 2026, 'status_berkas' => 'diajukan']);
+        $dokumen = app(DokumenMahasiswaService::class);
+        foreach ([6, 7, 8] as $nomor) {
+            $path = $dokumen->simpanFormulir($dokumen->generator($nomor), $mhs);
+            $zip = new \ZipArchive;
+            $zip->open($path);
+            $xml = $zip->getFromName('word/document.xml');
+            $zip->close();
+            $this->assertStringContainsString('Dr. Koordinator AKM, M.Si.', $xml, "Form {$nomor}");
+            $this->assertStringContainsString('NIP. 198001012005011001', $xml, "Form {$nomor}");
+            $this->assertStringContainsString('word/media/', $this->isiZip($path), "Form {$nomor}");
+        }
+
+        $html = view('pdf.rekapitulasi', app(RekapitulasiService::class)->untuk($mhs))->render();
+        $this->assertStringContainsString('Ketua Jurusan Akuntansi', $html);
+        $this->assertStringContainsString('Dr. Ketua Jurusan, M.Ak.', $html);
+        $this->assertStringContainsString('data:image/png;base64,', $html);
+
+        Livewire::actingAs($this->admin)->test(Penandatangan::class)->call('hapusTtd', 'kajur');
+        $this->assertNull($prodi->fresh()->kajur_ttd);
     }
 
     private function isiZip(string $path): string

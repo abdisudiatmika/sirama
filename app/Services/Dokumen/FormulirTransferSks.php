@@ -123,7 +123,7 @@ abstract class FormulirTransferSks extends FormulirWord
 
         $section->addTextBreak();
         $this->tabel($section, $this->pengajuan($mahasiswa), $penugasan?->asesor_id);
-        $this->blokTandaTangan($section, $mahasiswa);
+        $this->blokKoordinator($section, $mahasiswa, 9800);
     }
 
     /** @return Collection<int, PengajuanMk> */
@@ -221,17 +221,5 @@ abstract class FormulirTransferSks extends FormulirWord
             $awalan = $bernomor && $baris->count() > 1 ? ($i + 1).'. ' : '';
             $sel->addText($awalan.trim($teks), self::TEKS, ['spaceAfter' => 40]);
         }
-    }
-
-    private function blokTandaTangan(Section $section, Mahasiswa $mahasiswa): void
-    {
-        $prodi = trim($this->namaJenjang($mahasiswa->prodi->jenjang).' '.$mahasiswa->prodi->nama);
-        $ttd = ['indentation' => ['left' => 9800], 'spaceAfter' => 0, 'keepNext' => true];
-
-        $section->addText(config('rpl.institusi.kota').', '.now()->locale('id')->translatedFormat('d F Y'), [], $ttd + ['spaceBefore' => 360]);
-        $section->addText("Program Studi {$prodi}", [], $ttd);
-        $section->addText('Koordinator,', [], $ttd + ['spaceAfter' => 1100]);
-        $section->addText('(.........................................)', [], $ttd);
-        $section->addText('NIP.', [], ['indentation' => ['left' => 9800], 'spaceAfter' => 0]);
     }
 }

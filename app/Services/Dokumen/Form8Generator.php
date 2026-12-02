@@ -68,6 +68,7 @@ class Form8Generator extends FormulirWord
         $this->tabel($section, $baris);
 
         $section->addText('* Status diisi dari hasil rapat pleno program studi.', ['italic' => true, 'size' => 9], ['spaceBefore' => 120]);
+        $this->blokKoordinator($section, $mahasiswa, 5200);
     }
 
     private function tabel(Section $section, $baris): void

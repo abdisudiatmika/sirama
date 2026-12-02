@@ -17,8 +17,10 @@ use App\Livewire\AdminProdi\InputNilai;
 use App\Livewire\AdminProdi\MahasiswaManager;
 use App\Livewire\AdminProdi\MatakuliahManager;
 use App\Livewire\AdminProdi\MonitoringPenilaian;
+use App\Livewire\AdminProdi\Penandatangan;
 use App\Livewire\AdminProdi\Rekapitulasi;
 use App\Livewire\AdminProdi\SkemaManager;
+use App\Models\Prodi;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'role:admin_prodi'])
@@ -29,6 +31,14 @@ Route::middleware(['auth', 'role:admin_prodi'])
         Route::get('/matakuliah', MatakuliahManager::class)->name('matakuliah');
         Route::get('/skema', SkemaManager::class)->name('skema');
         Route::get('/asesor', AsesorDirectory::class)->name('asesor');
+        Route::get('/penandatangan', Penandatangan::class)->name('penandatangan');
+        Route::get('/penandatangan/{prodi}/{jenis}', function (Prodi $prodi, string $jenis) {
+            abort_unless(auth()->user()->prodiDikelola()->whereKey($prodi->id)->exists(), 403);
+            $path = $prodi->pathTtd($jenis);
+            abort_unless($path, 404);
+
+            return response()->file($path, ['Cache-Control' => 'private, max-age=300']);
+        })->whereIn('jenis', Prodi::PENANDATANGAN)->name('penandatangan.ttd');
         Route::get('/asesor/ekspor', [AsesorController::class, 'ekspor'])->name('asesor.ekspor');
         Route::get('/asesor/tanda-tangan/unduh-semua', [AsesorController::class, 'unduhSemuaTandaTangan'])->name('asesor.ttd-semua');
         Route::get('/asesor/{asesor}/tanda-tangan', [AsesorController::class, 'tandaTangan'])->name('asesor.ttd');

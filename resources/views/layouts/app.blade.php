@@ -18,6 +18,7 @@
             ['label' => 'Mahasiswa', 'route' => 'admin-prodi.mahasiswa', 'icon' => 'users'],
             ['label' => 'Input Nilai', 'route' => 'admin-prodi.input-nilai', 'icon' => 'pencil'],
             ['label' => 'Monitoring & Rekap', 'route' => 'admin-prodi.monitoring', 'icon' => 'squares'],
+            ['label' => 'Penandatangan', 'route' => 'admin-prodi.penandatangan', 'icon' => 'pencil'],
             ['label' => 'Arsip Sistem Lama', 'route' => 'admin-prodi.arsip-lama', 'icon' => 'archive'],
         ];
     } elseif ($user?->hasRole('asesor')) {
