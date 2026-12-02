@@ -20,13 +20,30 @@ class StatusBerkasService
             $mahasiswa->update(['status_berkas' => 'sedang_dinilai']);
         }
 
+        $this->tandaiSelesaiBilaLengkap($mahasiswa);
+    }
+
+    /**
+     * Moves a file under assessment to "selesai_dinilai" once every assigned
+     * assessor has finished every recognisable course. Also needed when nothing
+     * was scored but the work shrank, e.g. a course became "wajib kuliah".
+     */
+    public function tandaiSelesaiBilaLengkap(Mahasiswa $mahasiswa): bool
+    {
+        if (! in_array($mahasiswa->status_berkas, ['diajukan', 'sedang_dinilai'], true)) {
+            return false;
+        }
+
+        $mahasiswa->loadMissing(['pengajuanMk.bukti', 'pengajuanMk.penilaian', 'penugasanAsesor']);
         $asesorIds = $mahasiswa->penugasanAsesor->pluck('asesor_id');
         $semuaSelesai = $asesorIds->isNotEmpty() && $asesorIds->every(
             fn ($asesorId) => $mahasiswa->pengajuanDirekognisi()->every(fn ($p) => $p->selesaiDinilaiOleh($asesorId))
         );
 
-        if ($semuaSelesai && $mahasiswa->status_berkas !== 'selesai_dinilai') {
+        if ($semuaSelesai) {
             $mahasiswa->update(['status_berkas' => 'selesai_dinilai']);
         }
+
+        return $semuaSelesai;
     }
 }

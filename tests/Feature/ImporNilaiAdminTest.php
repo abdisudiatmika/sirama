@@ -329,4 +329,43 @@ class ImporNilaiAdminTest extends TestCase
         $this->assertStringContainsString('SKS diakui: 3 SKS', $xml);
         $this->assertStringContainsString('>9<', $xml); // all three courses' SKS in the Transfer total
     }
+
+    public function test_status_selesai_setelah_mk_sisa_ditandai_wajib(): void
+    {
+        $this->mahasiswa->update(['status_berkas' => 'sedang_dinilai']);
+        [$biaya, $pajak] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
+        $pBiaya = PengajuanMk::where('matakuliah_id', $biaya->id)->first();
+        foreach ($this->asesor as $a) {
+            Penilaian::create(['pengajuan_mk_id' => $pBiaya->id, 'asesor_id' => $a->id, 'jenis' => 'informal', 'nilai' => 80, 'nilai_akhir' => 80]);
+        }
+
+        // Perpajakan is still unscored, so the command leaves the file alone.
+        $this->artisan('sirama:perbarui-status-berkas')->assertSuccessful();
+        $this->assertSame('sedang_dinilai', $this->mahasiswa->fresh()->status_berkas);
+
+        // Marking it "wajib kuliah" in the Skema menu completes the file straight away.
+        $this->admin->prodiDikelola()->attach($this->mahasiswa->prodi_id);
+        Livewire::actingAs($this->admin)
+            ->test(SkemaManager::class)
+            ->call('edit', $this->mahasiswa->skema_id)
+            ->set('mkWajib', [(string) $pajak->id])
+            ->call('simpan')
+            ->assertHasNoErrors();
+        $this->assertSame('selesai_dinilai', $this->mahasiswa->fresh()->status_berkas);
+    }
+
+    public function test_perintah_memperbarui_status_yang_tertinggal(): void
+    {
+        $this->mahasiswa->update(['status_berkas' => 'sedang_dinilai']);
+        foreach (PengajuanMk::all() as $p) {
+            foreach ($this->asesor as $a) {
+                Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $a->id, 'jenis' => 'informal', 'nilai' => 80, 'nilai_akhir' => 80]);
+            }
+        }
+
+        $this->artisan('sirama:perbarui-status-berkas --dry-run')->expectsOutputToContain('1 berkas akan')->assertSuccessful();
+        $this->assertSame('sedang_dinilai', $this->mahasiswa->fresh()->status_berkas);
+        $this->artisan('sirama:perbarui-status-berkas')->expectsOutputToContain('1 berkas ditandai')->assertSuccessful();
+        $this->assertSame('selesai_dinilai', $this->mahasiswa->fresh()->status_berkas);
+    }
 }

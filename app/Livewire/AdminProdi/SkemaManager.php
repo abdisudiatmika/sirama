@@ -4,8 +4,10 @@ namespace App\Livewire\AdminProdi;
 
 use App\Livewire\Concerns\InteractsWithProdiContext;
 use App\Livewire\Concerns\WithBarisPerHalaman;
+use App\Models\Mahasiswa;
 use App\Models\Matakuliah;
 use App\Models\Skema;
+use App\Services\StatusBerkasService;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -81,6 +83,11 @@ class SkemaManager extends Component
         $skema->matakuliah()->sync(collect($matakuliahIds)->mapWithKeys(
             fn ($id) => [(int) $id => ['direkognisi' => ! in_array((int) $id, $wajib, true)]]
         )->all());
+
+        // Fewer recognisable courses can finish a file that was waiting on them.
+        $status = app(StatusBerkasService::class);
+        Mahasiswa::where('skema_id', $skema->id)->whereIn('status_berkas', ['diajukan', 'sedang_dinilai'])->get()
+            ->each(fn ($m) => $status->tandaiSelesaiBilaLengkap($m));
 
         session()->flash('success', $this->editingId ? 'Skema berhasil diperbarui.' : 'Skema berhasil ditambahkan.');
         $this->closeModal();
