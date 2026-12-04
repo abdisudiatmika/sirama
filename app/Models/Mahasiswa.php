@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 class Mahasiswa extends Model
 {
@@ -19,6 +20,7 @@ class Mahasiswa extends Model
         'nim',
         'tahun_masuk',
         'status_berkas',
+        'tanda_tangan',
     ];
 
     public function user(): BelongsTo
@@ -44,6 +46,14 @@ class Mahasiswa extends Model
     public function biodata(): HasOne
     {
         return $this->hasOne(Biodata::class);
+    }
+
+    /** Absolute path of the student's signature image, or null when none is on disk. */
+    public function pathTandaTangan(): ?string
+    {
+        return $this->tanda_tangan && Storage::disk('local')->exists($this->tanda_tangan)
+            ? Storage::disk('local')->path($this->tanda_tangan)
+            : null;
     }
 
     public function pendidikanTerakhir(): HasOne

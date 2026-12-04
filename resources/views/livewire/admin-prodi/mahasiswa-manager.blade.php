@@ -271,6 +271,15 @@
                 <x-badge :color="$statusLabel[$panelMahasiswa->status_berkas][1]">{{ $statusLabel[$panelMahasiswa->status_berkas][0] }}</x-badge>
             </div>
 
+            <div class="mb-6 flex items-center gap-3">
+                <span class="text-sm text-slate-500">Tanda tangan</span>
+                @if ($panelMahasiswa->tanda_tangan)
+                    <img src="{{ route('admin-prodi.mahasiswa.ttd', $panelMahasiswa) }}?v={{ md5($panelMahasiswa->tanda_tangan) }}" alt="TTD {{ $panelMahasiswa->user->name }}" class="h-10 max-w-[8rem] rounded bg-white object-contain ring-1 ring-slate-200">
+                @else
+                    <x-badge color="amber">Belum diunggah mahasiswa</x-badge>
+                @endif
+            </div>
+
             <h4 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Formulir RPL</h4>
             <ul class="divide-y divide-slate-100 rounded-xl border border-slate-200">
                 @foreach ($panelFormulir as $form)

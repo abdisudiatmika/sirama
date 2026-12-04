@@ -20,6 +20,7 @@ use App\Livewire\AdminProdi\MonitoringPenilaian;
 use App\Livewire\AdminProdi\Penandatangan;
 use App\Livewire\AdminProdi\Rekapitulasi;
 use App\Livewire\AdminProdi\SkemaManager;
+use App\Models\Mahasiswa;
 use App\Models\Prodi;
 use Illuminate\Support\Facades\Route;
 
@@ -45,6 +46,13 @@ Route::middleware(['auth', 'role:admin_prodi'])
         Route::get('/asesor/{asesor}/tanda-tangan/unduh', [AsesorController::class, 'unduhTandaTangan'])->name('asesor.ttd-unduh');
         Route::get('/mahasiswa', MahasiswaManager::class)->name('mahasiswa');
         Route::get('/mahasiswa/template-nim', TemplateNimController::class)->name('mahasiswa.template-nim');
+        Route::get('/mahasiswa/{mahasiswa}/tanda-tangan', function (Mahasiswa $mahasiswa) {
+            abort_unless(auth()->user()->prodiDikelola()->whereKey($mahasiswa->prodi_id)->exists(), 403);
+            $path = $mahasiswa->pathTandaTangan();
+            abort_unless($path, 404);
+
+            return response()->file($path, ['Cache-Control' => 'private, max-age=300']);
+        })->name('mahasiswa.ttd');
         Route::get('/mahasiswa/{mahasiswa}/form/{nomor}', FormulirWordController::class)->whereNumber('nomor')->name('mahasiswa.formulir');
         Route::get('/mahasiswa/{mahasiswa}/unduh-semua', DokumenZipController::class)->name('mahasiswa.dokumen-zip');
         Route::get('/arsip-lama', ArsipSistemLama::class)->name('arsip-lama');

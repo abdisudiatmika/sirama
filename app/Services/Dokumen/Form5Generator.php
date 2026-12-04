@@ -237,7 +237,11 @@ class Form5Generator extends FormulirWord
         $peserta = $tabel->addCell($kanan);
         $peserta->addText('Peserta :', $tebal, $p);
         $peserta->addText('Nama : '.($mahasiswa->biodata->nama_lengkap ?? $mahasiswa->user->name), [], $p);
-        $peserta->addText('Tanda tangan/Tanggal :', [], ['spaceAfter' => 700]);
+        $ttdPeserta = $mahasiswa->pathTandaTangan();
+        $peserta->addText('Tanda tangan/Tanggal : '.$this->tanggalUnduh(), [], ['spaceAfter' => $ttdPeserta ? 40 : 700]);
+        if ($ttdPeserta) {
+            $peserta->addImage($ttdPeserta, ['height' => 42, 'wrappingStyle' => 'inline']);
+        }
 
         $tabel->addRow(null, ['cantSplit' => true]);
         $catatan = $tabel->addCell($kiri);
@@ -251,7 +255,7 @@ class Form5Generator extends FormulirWord
         $asesor->addText('Nama : '.($penugasan?->asesor?->user?->name ?? ''), [], $p);
         $asesor->addText('NIP/NIDN : '.($penugasan?->asesor?->nidn ?? ''), [], $p);
         $ttd = $penugasan?->asesor?->pathTandaTangan();
-        $asesor->addText('Tanggal/Tanda tangan :', [], ['spaceAfter' => $ttd ? 40 : 700]);
+        $asesor->addText('Tanggal/Tanda tangan : '.$this->tanggalUnduh(), [], ['spaceAfter' => $ttd ? 40 : 700]);
         if ($ttd) {
             // Fixed height keeps the block the same size whatever the scan's proportions.
             $asesor->addImage($ttd, ['height' => 42, 'wrappingStyle' => 'inline']);

@@ -66,7 +66,7 @@ abstract class FormulirWord
         $p = ['indentation' => ['left' => $indentasi], 'spaceAfter' => 0, 'keepNext' => true];
         $ttd = $prodi->pathTtd('koprodi');
 
-        $section->addText(config('rpl.institusi.kota').', '.now()->locale('id')->translatedFormat('d F Y'), [], $p + ['spaceBefore' => 360]);
+        $section->addText(config('rpl.institusi.kota').', '.$this->tanggalUnduh(), [], $p + ['spaceBefore' => 360]);
         $section->addText('Program Studi '.trim($this->namaJenjang($prodi->jenjang).' '.$prodi->nama), [], $p);
         $section->addText('Koordinator,', [], $p + ['spaceAfter' => $ttd ? 60 : 1100]);
         if ($ttd) {
@@ -75,6 +75,12 @@ abstract class FormulirWord
         }
         $section->addText($prodi->koprodi_nama ?: '(.........................................)', ['bold' => (bool) $prodi->koprodi_nama, 'underline' => $prodi->koprodi_nama ? 'single' : 'none'], $p);
         $section->addText('NIP. '.($prodi->koprodi_nip ?? ''), [], ['indentation' => ['left' => $indentasi], 'spaceAfter' => 0]);
+    }
+
+    /** The download date in Bali time (the app clock runs in UTC), e.g. "4 Desember 2026". */
+    protected function tanggalUnduh(): string
+    {
+        return now('Asia/Makassar')->locale('id')->translatedFormat('j F Y');
     }
 
     protected function namaJenjang(?string $jenjang): string

@@ -127,13 +127,13 @@
         </tbody>
     </table>
 
-    <p class="footer-note">Matakuliah bertanda * dapat direkognisi. Status ditetapkan melalui rapat pleno program studi. Dicetak pada {{ now()->translatedFormat('d F Y, H:i') }} WITA.</p>
+    <p class="footer-note">Matakuliah bertanda * dapat direkognisi. Status ditetapkan melalui rapat pleno program studi. Dicetak pada {{ now('Asia/Makassar')->locale('id')->translatedFormat('j F Y, H:i') }} WITA.</p>
 
     <table class="ttd-table">
         <tr>
             <td></td>
             <td class="ttd-kanan">
-                <p>{{ config('rpl.institusi.kota') }}, {{ now()->translatedFormat('d F Y') }}</p>
+                <p>{{ config('rpl.institusi.kota') }}, {{ now('Asia/Makassar')->locale('id')->translatedFormat('j F Y') }}</p>
                 @php $prodiTtd = $mahasiswa->prodi; $gambarTtd = $prodiTtd->ttdDataUri('kajur'); @endphp
                 <p>Ketua Jurusan{{ $prodiTtd->jurusan_nama ? ' '.$prodiTtd->jurusan_nama : '' }}</p>
                 @if ($gambarTtd)

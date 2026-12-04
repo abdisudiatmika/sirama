@@ -29,6 +29,7 @@
         $navItems = [
             ['label' => 'Dashboard', 'route' => 'mahasiswa.dashboard', 'icon' => 'home'],
             ['label' => 'Pengajuan RPL', 'route' => 'mahasiswa.wizard', 'icon' => 'book-open'],
+            ['label' => 'Tanda Tangan', 'route' => 'mahasiswa.tanda-tangan', 'icon' => 'pencil'],
         ];
     }
 
