@@ -21,7 +21,7 @@ class TandaTanganMahasiswaTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_mahasiswa_mengunggah_ttd_yang_tercetak_di_form_3_4_5(): void
+    public function test_mahasiswa_mengunggah_ttd_yang_tercetak_hanya_di_form_5(): void
     {
         Storage::fake('local');
         foreach (['mahasiswa', 'admin_prodi'] as $r) {
@@ -56,9 +56,9 @@ class TandaTanganMahasiswaTest extends TestCase
 
         $this->assertNotNull($mhs->fresh()->pathTandaTangan());
         $this->actingAs($user)->get(route('mahasiswa.ttd'))->assertOk();
-        foreach ([3, 4, 5] as $nomor) {
-            $this->assertTrue($adaGambar($nomor), "Form {$nomor}");
-        }
+        $this->assertTrue($adaGambar(5));
+        $this->assertFalse($adaGambar(3));
+        $this->assertFalse($adaGambar(4));
 
         $admin = User::factory()->create();
         $admin->assignRole('admin_prodi');

@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('mahasiswa', function (Blueprint $table) {
-            // Path on the private "local" disk; printed where the participant signs (Form 3, 4, 5).
+            // Path on the private "local" disk; printed in Form 5's participant box.
             $table->string('tanda_tangan')->nullable();
         });
     }

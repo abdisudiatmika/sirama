@@ -87,11 +87,7 @@ class Form4Generator extends FormulirWord
 
         $ttd = ['alignment' => Jc::START, 'indentation' => ['left' => 5200], 'spaceAfter' => 0];
         $section->addText('......................., ..........................', [], $ttd);
-        $gambar = $mahasiswa->pathTandaTangan();
-        $section->addText('Yang Menyatakan,', [], $ttd + ['spaceAfter' => $gambar ? 60 : 1100]);
-        if ($gambar) {
-            $section->addTextRun($ttd)->addImage($gambar, ['height' => 55]);
-        }
+        $section->addText('Yang Menyatakan,', [], $ttd + ['spaceAfter' => 1100]);
         $section->addText($nama, ['bold' => true, 'underline' => 'single'], $ttd);
     }
 

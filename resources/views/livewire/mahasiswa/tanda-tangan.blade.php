@@ -1,5 +1,5 @@
 <div>
-    <x-page-header title="Tanda Tangan" subtitle="Tanda tangan Anda dicetak pada Form 3 (Pernyataan), Form 4 (Daftar Riwayat Hidup), dan Form 5 (Asesmen Mandiri)." />
+    <x-page-header title="Tanda Tangan" subtitle="Tanda tangan Anda dicetak pada Form 5 (Asesmen Mandiri), di kotak Peserta." />
 
     @if ($pesan)
         <div class="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{{ $pesan }}</div>

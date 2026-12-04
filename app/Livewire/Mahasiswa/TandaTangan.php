@@ -10,8 +10,8 @@ use Livewire\Component;
 use Livewire\WithFileUploads;
 
 /**
- * The student's own signature, printed where the participant signs (Form 3,
- * Form 4 and Form 5). It can be changed at any time, also after submitting.
+ * The student's own signature, printed in the participant's box of Form 5
+ * (Asesmen Mandiri). It can be changed at any time, also after submitting.
  */
 #[Layout('layouts.app')]
 #[Title('Tanda Tangan')]
@@ -44,7 +44,7 @@ class TandaTangan extends Component
         $ttd->simpan($this->mahasiswa(), $this->fileTtd, self::FOLDER);
 
         $this->reset('fileTtd');
-        $this->pesan = 'Tanda tangan disimpan dan akan tercetak di Form 3, Form 4, dan Form 5.';
+        $this->pesan = 'Tanda tangan disimpan dan akan tercetak di Form 5 (Asesmen Mandiri).';
     }
 
     public function hapus(TandaTanganAsesorService $ttd): void

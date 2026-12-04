@@ -65,23 +65,15 @@ class Form3Generator extends FormulirWord
         $sel->addText('', [], ['spaceBefore' => 200, 'spaceAfter' => 0]);
         $sel->addText('Tempat/Tanggal : '.$tempatTanggal, [], ['spaceAfter' => 160]);
 
-        $ttd = $mahasiswa->pathTandaTangan();
-
         // The on-screen consent checkbox stands in for a wet signature, so state it where the signature goes.
         if ($pernyataan?->disetujui && $pernyataan->waktu_setuju) {
             $waktu = $pernyataan->waktu_setuju->copy()->setTimezone('Asia/Makassar')->locale('id')->translatedFormat('d F Y \p\u\k\u\l H.i');
             $sel->addText('Tanda tangan Calon Peserta :', [], ['spaceAfter' => 120]);
-            if ($ttd) {
-                $sel->addImage($ttd, ['height' => 50]);
-            }
             $sel->addText(
                 "DISETUJUI SECARA ELEKTRONIK melalui SIRAMA pada {$waktu} WITA",
                 ['bold' => true, 'color' => '1F3A8A'],
                 ['spaceAfter' => 240],
             );
-        } elseif ($ttd) {
-            $sel->addText('Tanda tangan Calon Peserta :', [], ['spaceAfter' => 60]);
-            $sel->addImage($ttd, ['height' => 50]);
         } else {
             $sel->addText('Tanda tangan Calon Peserta :', [], ['spaceAfter' => 900]);
         }
