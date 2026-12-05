@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Livewire\AdminProdi\MahasiswaManager;
 use App\Livewire\Mahasiswa\TandaTangan;
 use App\Models\Mahasiswa;
 use App\Models\Prodi;
@@ -64,6 +65,23 @@ class TandaTanganMahasiswaTest extends TestCase
         $admin->assignRole('admin_prodi');
         $admin->prodiDikelola()->attach($prodi->id);
         $this->actingAs($admin)->get(route('admin-prodi.mahasiswa.ttd', $mhs))->assertOk();
+
+        // Admin can replace and delete the signature from the student panel.
+        $lama = $mhs->fresh()->tanda_tangan;
+        $panel = Livewire::actingAs($admin)->test(MahasiswaManager::class)
+            ->set('prodiId', $prodi->id)
+            ->call('bukaPanel', $mhs->id)
+            ->set('fileTtdMhs', UploadedFile::fake()->create('ttd.pdf', 10, 'application/pdf'))
+            ->assertHasErrors('fileTtdMhs')
+            ->set('fileTtdMhs', UploadedFile::fake()->image('ttd-admin.png', 300, 100))
+            ->call('simpanTtdMahasiswa')
+            ->assertHasNoErrors();
+        $this->assertNotSame($lama, $mhs->fresh()->tanda_tangan);
+        $this->assertTrue($adaGambar(5));
+        $panel->call('hapusTtdMahasiswa');
+        $this->assertNull($mhs->fresh()->tanda_tangan);
+        $panel->set('fileTtdMhs', UploadedFile::fake()->image('ttd-admin.png', 300, 100))->call('simpanTtdMahasiswa');
+        $this->assertNotNull($mhs->fresh()->pathTandaTangan());
 
         Livewire::actingAs($user)->test(TandaTangan::class)->call('hapus');
         $this->assertNull($mhs->fresh()->tanda_tangan);

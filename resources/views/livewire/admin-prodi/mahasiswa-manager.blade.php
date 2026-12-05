@@ -271,13 +271,27 @@
                 <x-badge :color="$statusLabel[$panelMahasiswa->status_berkas][1]">{{ $statusLabel[$panelMahasiswa->status_berkas][0] }}</x-badge>
             </div>
 
-            <div class="mb-6 flex items-center gap-3">
-                <span class="text-sm text-slate-500">Tanda tangan</span>
-                @if ($panelMahasiswa->tanda_tangan)
-                    <img src="{{ route('admin-prodi.mahasiswa.ttd', $panelMahasiswa) }}?v={{ md5($panelMahasiswa->tanda_tangan) }}" alt="TTD {{ $panelMahasiswa->user->name }}" class="h-10 max-w-[8rem] rounded bg-white object-contain ring-1 ring-slate-200">
-                @else
-                    <x-badge color="amber">Belum diunggah mahasiswa</x-badge>
-                @endif
+            <h4 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Tanda Tangan Mahasiswa <span class="font-normal normal-case text-slate-400">(dicetak di Form 5)</span></h4>
+            <div class="mb-6 rounded-xl border border-slate-200 px-4 py-3">
+                <div class="flex flex-wrap items-center gap-3">
+                    @if ($fileTtdMhs && method_exists($fileTtdMhs, 'isPreviewable') && $fileTtdMhs->isPreviewable() && ! $errors->has('fileTtdMhs'))
+                        <img src="{{ $fileTtdMhs->temporaryUrl() }}" alt="Pratinjau" class="h-14 max-w-[10rem] rounded bg-white object-contain p-1 ring-1 ring-slate-200">
+                        <span class="text-xs text-amber-700">Belum disimpan</span>
+                    @elseif ($panelMahasiswa->tanda_tangan)
+                        <img src="{{ route('admin-prodi.mahasiswa.ttd', $panelMahasiswa) }}?v={{ md5($panelMahasiswa->tanda_tangan) }}" alt="TTD {{ $panelMahasiswa->user->name }}" class="h-14 max-w-[10rem] rounded bg-white object-contain p-1 ring-1 ring-slate-200">
+                        <button type="button" wire:click="hapusTtdMahasiswa" wire:confirm="Hapus tanda tangan {{ $panelMahasiswa->user->name }}?" class="text-xs font-medium text-rose-600 hover:text-rose-700">Hapus</button>
+                    @else
+                        <x-badge color="amber">Belum ada tanda tangan</x-badge>
+                    @endif
+                </div>
+                <form wire:submit="simpanTtdMahasiswa" class="mt-3 flex items-center gap-2">
+                    <input type="file" wire:model="fileTtdMhs" accept="image/png,image/jpeg" class="block w-full min-w-0 flex-1 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
+                    <button type="submit" wire:loading.attr="disabled" wire:target="fileTtdMhs,simpanTtdMahasiswa" class="flex-shrink-0 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">{{ $panelMahasiswa->tanda_tangan ? 'Ganti' : 'Simpan' }}</button>
+                </form>
+                <p class="mt-1 text-xs text-slate-500">PNG atau JPG, maks. 2 MB. Mahasiswa juga bisa mengunggah sendiri di menu Tanda Tangan.</p>
+                <div wire:loading wire:target="fileTtdMhs" class="mt-1 text-xs text-slate-500">Mengunggah…</div>
+                @error('fileTtdMhs') <p class="mt-1 text-xs text-rose-600">{{ $message }}</p> @enderror
+                @if ($pesanTtdMhs) <p class="mt-1 text-xs text-emerald-700">{{ $pesanTtdMhs }}</p> @endif
             </div>
 
             <h4 class="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">Formulir RPL</h4>

@@ -4,6 +4,7 @@ namespace App\Livewire\AdminProdi;
 
 use App\Livewire\Concerns\InteractsWithProdiContext;
 use App\Livewire\Concerns\WithBarisPerHalaman;
+use App\Livewire\Mahasiswa\TandaTangan;
 use App\Models\Asesor;
 use App\Models\Mahasiswa;
 use App\Models\PendidikanTerakhir;
@@ -14,6 +15,7 @@ use App\Models\User;
 use App\Services\Dokumen\DokumenMahasiswaService;
 use App\Services\NilaiAdminService;
 use App\Services\NimMassalService;
+use App\Services\TandaTanganAsesorService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -381,13 +383,51 @@ class MahasiswaManager extends Component
         $this->assertProdiAuthorized($mhs->prodi_id);
 
         $this->panelMahasiswaId = $mahasiswaId;
-        $this->reset('fileNilai', 'hasilImporNilai');
+        $this->reset('fileNilai', 'hasilImporNilai', 'fileTtdMhs', 'pesanTtdMhs');
+        $this->resetErrorBag();
     }
 
     public function closePanel(): void
     {
         $this->panelMahasiswaId = null;
-        $this->reset('fileNilai', 'hasilImporNilai');
+        $this->reset('fileNilai', 'hasilImporNilai', 'fileTtdMhs', 'pesanTtdMhs');
+        $this->resetErrorBag();
+    }
+
+    // --- Tanda tangan mahasiswa (diunggah admin atas nama mahasiswa) ---
+
+    public $fileTtdMhs = null;
+
+    public ?string $pesanTtdMhs = null;
+
+    private function mahasiswaPanel(): Mahasiswa
+    {
+        $mhs = Mahasiswa::findOrFail($this->panelMahasiswaId);
+        $this->assertProdiAuthorized($mhs->prodi_id);
+
+        return $mhs;
+    }
+
+    public function updatedFileTtdMhs(): void
+    {
+        $this->pesanTtdMhs = null;
+        $this->validateOnly('fileTtdMhs', ['fileTtdMhs' => TandaTanganAsesorService::ATURAN], [], ['fileTtdMhs' => 'file tanda tangan']);
+    }
+
+    public function simpanTtdMahasiswa(TandaTanganAsesorService $ttd): void
+    {
+        $this->validate(['fileTtdMhs' => TandaTanganAsesorService::ATURAN], [], ['fileTtdMhs' => 'file tanda tangan']);
+        $ttd->simpan($this->mahasiswaPanel(), $this->fileTtdMhs, TandaTangan::FOLDER);
+
+        $this->reset('fileTtdMhs');
+        $this->pesanTtdMhs = 'Tanda tangan disimpan dan akan tercetak di Form 5.';
+    }
+
+    public function hapusTtdMahasiswa(TandaTanganAsesorService $ttd): void
+    {
+        $ttd->hapus($this->mahasiswaPanel());
+        $this->reset('fileTtdMhs');
+        $this->pesanTtdMhs = 'Tanda tangan dihapus.';
     }
 
     // --- Input nilai asesor oleh admin (Excel) ---
