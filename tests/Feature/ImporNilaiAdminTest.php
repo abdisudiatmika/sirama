@@ -61,6 +61,32 @@ class ImporNilaiAdminTest extends TestCase
         }
     }
 
+    /** Lists a transcript as the student's evidence for this course. */
+    private function pakaiTranskrip(PengajuanMk $p): void
+    {
+        $p->bukti()->attach($this->mahasiswa->bukti()->create(['kategori' => 'formal', 'jenis_bukti' => 'Transkrip Nilai', 'judul' => 'Transkrip D3', 'url' => 'https://contoh.test/t'.$p->id])->id);
+    }
+
+    /** The text of each cell of the table row naming this course, joined by "|". */
+    private function barisForm(string $xml, string $nama): string
+    {
+        preg_match_all('/<w:tr[ >].*?<\/w:tr>/s', $xml, $baris);
+        $tr = collect($baris[0])->first(fn ($tr) => str_contains($tr, '>'.$nama.'<'));
+
+        return implode('|', array_map(fn ($tc) => strip_tags(str_replace('</w:t>', '', $tc)), preg_split('/<w:tc>/', (string) $tr)));
+    }
+
+    private function xmlForm(int $nomor, int $varian = 0): string
+    {
+        $dokumen = app(DokumenMahasiswaService::class);
+        $zip = new \ZipArchive;
+        $zip->open($dokumen->simpanFormulir($dokumen->generator($nomor)->denganVarian($varian ?: null), Mahasiswa::find($this->mahasiswa->id)));
+        $xml = $zip->getFromName('word/document.xml');
+        $zip->close();
+
+        return $xml;
+    }
+
     /** Fills the downloaded template: rows start at 8, assessor columns E–G. */
     private function fileTerisi(array $nilai, ?string $nim = null): string
     {
@@ -235,6 +261,7 @@ class ImporNilaiAdminTest extends TestCase
         $skema->matakuliah()->attach($wajib->id, ['direkognisi' => false]);
         $pertama = PengajuanMk::whereHas('matakuliah', fn ($q) => $q->where('kode', 'MKB001'))->first();
         $pertama->mkAsal()->create(['kode_asal' => 'AK101', 'nama_mk_asal' => 'Akuntansi Biaya I', 'cpmk_asal' => 'Mampu menghitung HPP']);
+        $this->pakaiTranskrip($pertama);
 
         $dokumen = app(DokumenMahasiswaService::class);
         $path = $dokumen->simpanFormulir($dokumen->generator(6), Mahasiswa::find($this->mahasiswa->id));
@@ -307,8 +334,12 @@ class ImporNilaiAdminTest extends TestCase
         $pengajuan = PengajuanMk::where('mahasiswa_id', $this->mahasiswa->id)->get()->keyBy('matakuliah_id');
         // Akuntansi Biaya: SK yes + transcript -> recognised with the transcript's SKS and grade.
         $pengajuan[$biaya->id]->mkAsal()->create(['kode_asal' => 'AK1', 'nama_mk_asal' => 'Biaya I', 'sks_asal' => 2, 'nilai_huruf_asal' => 'B', 'cpmk_asal' => '-']);
+        $this->pakaiTranskrip($pengajuan[$biaya->id]);
         // Auditing: transcript but SK says no -> not recognised.
         $pAudit->mkAsal()->create(['kode_asal' => 'AU1', 'nama_mk_asal' => 'Audit I', 'sks_asal' => 3, 'nilai_huruf_asal' => 'A', 'cpmk_asal' => '-']);
+        $this->pakaiTranskrip($pAudit);
+        // Perpajakan: SK yes, prior-course data entered, but no transcript ticked -> not recognised.
+        $pengajuan[$pajak->id]->mkAsal()->create(['kode_asal' => 'PJ1', 'nama_mk_asal' => 'Pajak I', 'sks_asal' => 3, 'nilai_huruf_asal' => 'A', 'cpmk_asal' => '-']);
         foreach ([$biaya->id => 'Direkognisi', $pajak->id => 'Direkognisi', $tambah->id => 'Tidak Direkognisi'] as $mk => $status) {
             HasilPleno::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $mk, 'status' => $status, 'nilai_huruf' => 'A']);
         }
@@ -323,11 +354,11 @@ class ImporNilaiAdminTest extends TestCase
         $teks = fn ($tr) => implode('|', array_map(fn ($tc) => strip_tags(str_replace('</w:t>', '', $tc)), preg_split('/<w:tc>/', $tr)));
         $cari = fn ($nama) => $teks(collect($baris[0])->first(fn ($tr) => str_contains($tr, '>'.$nama.'<')));
 
-        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|3\|2\|B\|Direkognisi/', $cari('Akuntansi Biaya'));
-        $this->assertMatchesRegularExpression('/Perpajakan\|3\|\|\|Tidak Direkognisi\|Tidak ada isian SKS/', $cari('Perpajakan'));
-        $this->assertMatchesRegularExpression('/Auditing\|3\|\|\|Tidak Direkognisi/', $cari('Auditing'));
-        $this->assertStringContainsString('SKS diakui: 3 SKS', $xml);
-        $this->assertStringContainsString('>9<', $xml); // all three courses' SKS in the Transfer total
+        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|3\|2\|B\|Direkognisi\|/', $cari('Akuntansi Biaya'));
+        // Transfer SKS only for a course recognised from a transcript.
+        $this->assertMatchesRegularExpression('/Perpajakan\|\|\|\|Tidak Direkognisi\|$/', $cari('Perpajakan'));
+        $this->assertMatchesRegularExpression('/Auditing\|\|\|\|Tidak Direkognisi\|/', $cari('Auditing'));
+        $this->assertMatchesRegularExpression('/Jumlah SKS\|3\|2\|SKS diakui: 3 SKS/', $this->barisForm($xml, 'Jumlah SKS'));
     }
 
     public function test_status_selesai_setelah_mk_sisa_ditandai_wajib(): void
@@ -376,6 +407,7 @@ class ImporNilaiAdminTest extends TestCase
         $pengajuan[$biaya->id]->mkAsal()->create(['kode_asal' => 'AK1', 'nama_mk_asal' => 'Biaya I', 'cpmk_asal' => '-']);
         $pengajuan[$pajak->id]->mkAsal()->create(['kode_asal' => '-', 'nama_mk_asal' => '-', 'cpmk_asal' => '-']);
         foreach ($pengajuan as $p) {
+            $this->pakaiTranskrip($p);
             Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $this->asesor[1]->id, 'jenis' => 'formal', 'nilai' => 85, 'nilai_akhir' => 85]);
         }
 
@@ -387,5 +419,66 @@ class ImporNilaiAdminTest extends TestCase
 
         // Only the course with a real prior course shows a result.
         $this->assertSame(1, substr_count($xml, '>Lulus<'));
+    }
+
+    public function test_form6_kosong_tanpa_centang_transkrip_atau_lulusan_sma(): void
+    {
+        [$biaya, $pajak] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
+        $pengajuan = PengajuanMk::where('mahasiswa_id', $this->mahasiswa->id)->get()->keyBy('matakuliah_id');
+        // Biaya: transcript ticked. Pajak: prior course entered but only a certificate as evidence.
+        $pengajuan[$biaya->id]->mkAsal()->create(['kode_asal' => 'AK1', 'nama_mk_asal' => 'Biaya I', 'cpmk_asal' => '-']);
+        $this->pakaiTranskrip($pengajuan[$biaya->id]);
+        $pengajuan[$pajak->id]->mkAsal()->create(['kode_asal' => 'PJ1', 'nama_mk_asal' => 'Pajak I', 'cpmk_asal' => '-']);
+        foreach ($pengajuan as $p) {
+            Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $this->asesor[1]->id, 'jenis' => 'formal', 'nilai' => 85, 'nilai_akhir' => 85, 'catatan_kesenjangan' => 'tidak ada', 'catatan_reviewer' => 'sesuai']);
+        }
+
+        $xml = $this->xmlForm(6);
+        $this->assertStringContainsString('|AK1|Biaya I|', $this->barisForm($xml, 'Akuntansi Biaya'));
+        $this->assertStringContainsString('|Lulus|', $this->barisForm($xml, 'Akuntansi Biaya'));
+        $this->assertStringNotContainsString('PJ1', $xml);
+        $this->assertMatchesRegularExpression('/\|\|\|\|Perpajakan\|\|\|\|$/', $this->barisForm($xml, 'Perpajakan'));
+
+        // A high-school graduate has no college transcript: nothing on the applicant side at all.
+        $this->mahasiswa->pendidikanTerakhir()->create(['jenjang' => 'SMA/SMK', 'nama_sekolah' => 'SMK N 1', 'tahun_lulus_sekolah' => 2010]);
+        $xml = $this->xmlForm(6);
+        $this->assertStringNotContainsString('AK1', $xml);
+        $this->assertStringNotContainsString('>Lulus<', $xml);
+
+        $xml8 = $this->xmlForm(8);
+        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|\|\|\|/', $this->barisForm($xml8, 'Akuntansi Biaya'));
+    }
+
+    public function test_form8_mk_wajib_kosong_dan_transkrip_belum_diisi(): void
+    {
+        [$biaya] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
+        $wajib = Matakuliah::create(['prodi_id' => $this->mahasiswa->prodi_id, 'kode' => 'MKW001', 'nama' => 'Akuntansi Internasional', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $this->mahasiswa->skema->matakuliah()->attach($wajib->id, ['direkognisi' => false]);
+        $p = PengajuanMk::where('mahasiswa_id', $this->mahasiswa->id)->where('matakuliah_id', $biaya->id)->first();
+        $this->pakaiTranskrip($p);
+        HasilPleno::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $biaya->id, 'status' => 'Direkognisi', 'nilai_huruf' => 'A']);
+
+        $xml = $this->xmlForm(8);
+        $this->assertMatchesRegularExpression('/MKW001\|Akuntansi Internasional\|\|\|\|\|$/', $this->barisForm($xml, 'Akuntansi Internasional'));
+        $this->assertStringContainsString('SKS &amp; nilai transkrip belum diisi', $this->barisForm($xml, 'Akuntansi Biaya'));
+        $this->assertStringNotContainsString('Tidak diajukan', $xml);
+    }
+
+    public function test_form5_memuat_semua_mk_skema_dan_mk_wajib_bertanda_tidak(): void
+    {
+        $skema = $this->mahasiswa->skema;
+        $wajib = Matakuliah::create(['prodi_id' => $this->mahasiswa->prodi_id, 'kode' => 'MKW001', 'nama' => 'Akuntansi Internasional', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $skema->matakuliah()->attach($wajib->id, ['direkognisi' => false]);
+        $wajib->cpmk()->create(['kode' => 'CP1', 'deskripsi' => 'Memahami IFRS', 'urutan' => 1]);
+        // The student once submitted the wajib course with "Ya" and an assessor scored it.
+        $lama = PengajuanMk::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $wajib->id, 'nilai_mandiri_angka' => 80, 'nilai_mandiri_huruf' => 'AB']);
+        Penilaian::create(['pengajuan_mk_id' => $lama->id, 'asesor_id' => $this->asesor[1]->id, 'jenis' => 'informal', 'nilai' => 85, 'nilai_akhir' => 85]);
+
+        $xml = $this->xmlForm(5, 1);
+        foreach (['Akuntansi Biaya', 'Perpajakan', 'Akuntansi Internasional'] as $nama) {
+            $this->assertStringContainsString('Mata Kuliah : '.$nama.'<', $xml);
+        }
+        // Indicator row: no, text, Ya, Tidak (ticked), evidence "-", VATM empty.
+        $this->assertMatchesRegularExpression('/1\|Memahami IFRS\|\|√\|-\|\|\|\|$/', $this->barisForm($xml, 'Memahami IFRS'));
     }
 }

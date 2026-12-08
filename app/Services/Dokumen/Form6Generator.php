@@ -27,7 +27,7 @@ class Form6Generator extends FormulirTransferSks
         return 'ASESMEN TRANSFER SKS DARI PENDIDIKAN FORMAL';
     }
 
-    /** Every scheme course is listed; prior-course columns come from the transcript data entered. */
+    /** Every scheme course is listed; prior-course columns only for a transcript ticked as evidence. */
     protected function semuaMatakuliah(): bool
     {
         return true;
@@ -76,13 +76,14 @@ class Form6Generator extends FormulirTransferSks
         }
 
         foreach ($pengajuan as $i => $p) {
-            // Without a real prior course (none, or only "-") there is nothing transferred, so no result.
-            $hasil = $p->mkAsal->contains(fn ($a) => $a->berisi())
-                ? $this->hasil($p->penilaian, (int) $p->matakuliah->skor_minimum)
-                : null;
+            // Only a transcript the student ticked as evidence (and not a high-school one) is a
+            // formal transfer; any other course keeps the applicant and assessor columns empty.
+            $transkrip = $p->mkAsalTranskrip($this->lulusanSmaSmk);
+            $berlaku = $transkrip->isNotEmpty();
+            $hasil = $berlaku ? $this->hasil($p->penilaian, (int) $p->matakuliah->skor_minimum) : null;
             // One row per prior course so its code, name and CP line up; the target-side
             // columns are merged down across them.
-            $daftarAsal = $p->mkAsal->isEmpty() ? collect([null]) : $p->mkAsal->values();
+            $daftarAsal = $berlaku ? $transkrip : collect([null]);
 
             foreach ($daftarAsal as $j => $asal) {
                 $gabung = ['vMerge' => $j === 0 ? 'restart' : 'continue'];
@@ -111,9 +112,9 @@ class Form6Generator extends FormulirTransferSks
 
                 $selTujuan['nama_tujuan']->addText($p->matakuliah->nama, self::TEKS, ['spaceAfter' => 0]);
                 $this->daftar($selTujuan['cp_tujuan'], $p->matakuliah->cpmk->pluck('deskripsi'), bernomor: true);
-                $selTujuan['kesenjangan']->addText($this->gabungCatatan($p->penilaian, 'catatan_kesenjangan'), self::TEKS, ['spaceAfter' => 0]);
+                $selTujuan['kesenjangan']->addText($berlaku ? $this->gabungCatatan($p->penilaian, 'catatan_kesenjangan') : '', self::TEKS, ['spaceAfter' => 0]);
                 $selTujuan['hasil']->addText((string) $hasil, self::TEKS + ['bold' => $hasil !== null], self::TENGAH);
-                $selTujuan['catatan']->addText($this->gabungCatatan($p->penilaian, 'catatan_reviewer'), self::TEKS, ['spaceAfter' => 0]);
+                $selTujuan['catatan']->addText($berlaku ? $this->gabungCatatan($p->penilaian, 'catatan_reviewer') : '', self::TEKS, ['spaceAfter' => 0]);
             }
         }
     }

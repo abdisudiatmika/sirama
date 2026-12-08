@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
 
 class PengajuanMk extends Model
 {
@@ -57,6 +59,34 @@ class PengajuanMk extends Model
     public function validasiCpmk(): HasMany
     {
         return $this->hasMany(ValidasiCpmk::class);
+    }
+
+    /**
+     * True when the student listed a transcript as evidence for this course: an
+     * uploaded "Transkrip Nilai" or a legacy attachment labelled transkrip. The
+     * legacy migration's placeholders don't say what was attached, so they don't count.
+     */
+    public function pakaiTranskrip(): bool
+    {
+        return $this->lampiranLama->contains('label', 'transkrip')
+            || $this->bukti->contains(fn (Bukti $b) => ! Str::startsWith((string) $b->url, 'DATA-LAMA')
+                && Str::contains(Str::lower((string) $b->jenis_bukti), 'transkrip'));
+    }
+
+    /**
+     * The prior courses that count as a transcript credit transfer (Forms 6 and 8,
+     * SIAKAD): only when the transcript was ticked as evidence, the student is not
+     * a high-school graduate, and the entry names a real course.
+     *
+     * @return Collection<int, MkAsal>
+     */
+    public function mkAsalTranskrip(bool $lulusanSmaSmk): Collection
+    {
+        if ($lulusanSmaSmk || ! $this->pakaiTranskrip()) {
+            return collect();
+        }
+
+        return $this->mkAsal->filter(fn (MkAsal $a) => $a->berisi())->values();
     }
 
     /**

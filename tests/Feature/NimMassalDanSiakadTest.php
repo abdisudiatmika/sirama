@@ -131,6 +131,7 @@ class NimMassalDanSiakadTest extends TestCase
 
         $p1 = PengajuanMk::create(['mahasiswa_id' => $m->id, 'matakuliah_id' => $formal->id, 'nilai_mandiri_angka' => 80, 'nilai_mandiri_huruf' => 'AB']);
         $p1->mkAsal()->create(['kode_asal' => 'AK101', 'nama_mk_asal' => 'Akuntansi Dasar', 'sks_asal' => 2, 'nilai_huruf_asal' => 'B', 'cpmk_asal' => '-']);
+        $p1->bukti()->attach($m->bukti()->create(['kategori' => 'formal', 'jenis_bukti' => 'Transkrip Nilai', 'judul' => 'Transkrip D3', 'url' => 'https://contoh.test/t'])->id);
         $p2 = PengajuanMk::create(['mahasiswa_id' => $m->id, 'matakuliah_id' => $pengalaman->id, 'nilai_mandiri_angka' => 85, 'nilai_mandiri_huruf' => 'A']);
         $p2->mkAsal()->create(['kode_asal' => '-', 'nama_mk_asal' => '-', 'cpmk_asal' => '-']);
         $p2->bukti()->attach($m->bukti()->create(['kategori' => 'informal', 'jenis_bukti' => 'Pengalaman Kerja', 'judul' => 'Staf Akuntansi PT Contoh', 'url' => 'https://contoh.test/a'])->id);

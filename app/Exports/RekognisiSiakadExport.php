@@ -48,6 +48,7 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
             ->whereHas('hasilPleno', fn ($q) => $q->where('status', 'Direkognisi'))
             ->with([
                 'hasilPleno' => fn ($q) => $q->where('status', 'Direkognisi'),
+                'pendidikanTerakhir',
                 'pengajuanMk.matakuliah',
                 'pengajuanMk.mkAsal',
                 'pengajuanMk.bukti',
@@ -61,6 +62,7 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
 
         foreach ($mahasiswa as $mhs) {
             $diakui = $mhs->hasilPleno->keyBy('matakuliah_id');
+            $lulusanSmaSmk = $mhs->lulusanSmaSmk();
 
             $pengajuan = $mhs->pengajuanMk
                 ->filter(fn ($p) => $diakui->has($p->matakuliah_id))
@@ -70,7 +72,7 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
                 $mk = $p->matakuliah;
                 $rata = $this->penilaian->rataRataAsesmen($p)['rata_rata'];
                 $konversi = $this->penilaian->hurufAkhir($rata, $diakui[$p->matakuliah_id]->nilai_huruf);
-                $daftarAsal = $this->daftarAsal($p);
+                $daftarAsal = $this->daftarAsal($p, $lulusanSmaSmk);
 
                 foreach ($daftarAsal as $asal) {
                     $baris[] = [
@@ -92,8 +94,10 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
         return $baris;
     }
 
-    /** Legacy attachment labels that are non-formal evidence, as shown in the export. */
+    /** Legacy attachment labels that are evidence, as named in the export (CV and declarations are not). */
     private const LABEL_LAMPIRAN = [
+        'ijazah' => 'IJAZAH',
+        'transkrip' => 'TRANSKRIP NILAI',
         'sertifikat_pelatihan' => 'SERTIFIKAT PELATIHAN',
         'sertifikat_kompetensi' => 'SERTIFIKAT KOMPETENSI',
         'pengalaman' => 'PENGALAMAN KERJA',
@@ -101,17 +105,17 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
     ];
 
     /**
-     * The prior-course columns for one recognised course. A transcript entry
-     * (formal route) gives one row per prior course. Without one — no entry, or
-     * only "-" placeholders — the course was recognised from experience or
-     * certificates: the code and the grade are the student's own grade from
-     * Form 3, and the name lists every kind of evidence used.
+     * The prior-course columns for one recognised course. A transcript the
+     * student ticked as evidence, with real prior courses entered (and not a
+     * high-school graduate), gives one row per prior course. Otherwise the course
+     * was recognised from the other evidence: the code and the grade are the
+     * student's own grade from Form 3, and the name lists every kind of evidence used.
      *
      * @return list<array{kode: ?string, nama: ?string, sks: mixed, huruf: ?string}>
      */
-    private function daftarAsal(PengajuanMk $p): array
+    private function daftarAsal(PengajuanMk $p, bool $lulusanSmaSmk): array
     {
-        $transkrip = $p->mkAsal->filter(fn ($a) => $a->berisi());
+        $transkrip = $p->mkAsalTranskrip($lulusanSmaSmk);
 
         if ($transkrip->isNotEmpty()) {
             return $transkrip->map(fn ($a) => [
@@ -120,7 +124,7 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
         }
 
         $bukti = collect();
-        foreach ($p->bukti->where('kategori', 'informal') as $b) {
+        foreach ($p->bukti as $b) {
             // Legacy placeholders only say "migrated"; the real file is among the legacy attachments.
             if (! Str::startsWith((string) $b->url, 'DATA-LAMA')) {
                 $bukti->push([mb_strtoupper(trim($b->jenis_bukti)), trim($b->judul)]);

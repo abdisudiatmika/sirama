@@ -128,6 +128,12 @@ class Mahasiswa extends Model
         return $ids === null ? $this->pengajuanMk : $this->pengajuanMk->filter(fn ($p) => $ids->contains($p->matakuliah_id))->values();
     }
 
+    /** True when Form 1 (or the admin) puts the last education at SMA/SMK: no college transcript to transfer. */
+    public function lulusanSmaSmk(): bool
+    {
+        return $this->pendidikanTerakhir?->jenjangTerakhir() === 'SMA/SMK';
+    }
+
     public function mkDirekognisi(int $matakuliahId): bool
     {
         $ids = $this->idMkDirekognisi();

@@ -81,7 +81,7 @@ class Form5Generator extends FormulirWord
         }
 
         foreach ($pengajuan as $p) {
-            $this->tabelMatakuliah($section, $p, $penugasan?->asesor_id);
+            $this->tabelMatakuliah($section, $p, $penugasan?->asesor_id, ! $p->exists);
         }
 
         $this->blokTandaTangan($section, $mahasiswa, $penugasan);
@@ -93,8 +93,43 @@ class Form5Generator extends FormulirWord
         $section->addText('M: Mencukupi, bukti yang disampaikan harus menunjukkan kinerja indikator capaian pembelajaran yang cukup untuk dinilai;', $keterangan, ['spaceAfter' => 0]);
     }
 
-    /** @return Collection<int, PengajuanMk> */
+    /**
+     * Every course of the student's scheme in catalog order. A course the student
+     * submitted (and the scheme can recognise) carries its answers; an MK wajib or a
+     * course not submitted is an unsaved stand-in, printed as "Tidak" without evidence
+     * or VATM. Without a scheme only the submitted courses are listed.
+     *
+     * @return Collection<int, PengajuanMk>
+     */
     private function pengajuan(Mahasiswa $mahasiswa): Collection
+    {
+        $diajukan = $this->pengajuanDiajukan($mahasiswa);
+        $skema = $mahasiswa->skema()->first();
+
+        if (! $skema) {
+            return $diajukan;
+        }
+
+        $diajukan = $diajukan->keyBy('matakuliah_id');
+
+        return $skema->matakuliah()
+            ->orderByRaw('semester is null')->orderBy('semester')->orderBy('matakuliah.id')
+            ->with(['cpmk' => fn ($q) => $q->orderBy('urutan')->orderBy('id')])
+            ->get()
+            ->map(fn ($mk) => (bool) $mk->pivot->direkognisi && $diajukan->has($mk->id)
+                ? $diajukan[$mk->id]
+                : (new PengajuanMk(['matakuliah_id' => $mk->id]))
+                    ->setRelation('matakuliah', $mk)
+                    ->setRelation('selfAssessment', collect())
+                    ->setRelation('bukti', collect())
+                    ->setRelation('lampiranLama', collect())
+                    ->setRelation('validasiCpmk', collect())
+                    ->setRelation('penilaian', collect()))
+            ->values();
+    }
+
+    /** @return Collection<int, PengajuanMk> */
+    private function pengajuanDiajukan(Mahasiswa $mahasiswa): Collection
     {
         // Same catalog order as Form 2 (imported courses have no semester, ids follow the official order).
         return $mahasiswa->pengajuanMk()
@@ -114,7 +149,7 @@ class Form5Generator extends FormulirWord
             ->values();
     }
 
-    private function tabelMatakuliah(Section $section, PengajuanMk $pengajuan, ?int $asesorId): void
+    private function tabelMatakuliah(Section $section, PengajuanMk $pengajuan, ?int $asesorId, bool $tidakDiajukan = false): void
     {
         $section->addText('Mata Kuliah : '.$pengajuan->matakuliah->nama, ['bold' => true], ['spaceBefore' => 280, 'spaceAfter' => 80, 'keepNext' => true]);
 
@@ -168,7 +203,7 @@ class Form5Generator extends FormulirWord
         $kiri = ['spaceAfter' => 0];
 
         foreach ($cpmkList->values() as $i => $cpmk) {
-            $status = $selfPerCpmk->get($cpmk->id)?->status;
+            $status = $tidakDiajukan ? 'belum_mampu' : $selfPerCpmk->get($cpmk->id)?->status;
             $vatm = $vatmPerCpmk->get($cpmk->id);
 
             $tabel->addRow(null, ['cantSplit' => true]);

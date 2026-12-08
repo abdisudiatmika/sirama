@@ -14,9 +14,11 @@ use PhpOffice\PhpWord\Style\Table;
 
 /**
  * Rekapitulasi Asesmen Perolehan SKS. Rows come from RekapitulasiService so
- * the grade and status always match the recap page. Credits are only
- * counted once the pleno has recognised a course: as "Transfer" when it went
- * through the formal route (Form 6), otherwise as "Perolehan" (Form 7).
+ * the status matches the recap page. A course counts as recognised here only
+ * when the pleno recognised it and it rests on a transcript the student ticked
+ * as evidence; its row then shows the PNB SKS (transfer), the transcript's SKS
+ * (perolehan) and grade. Every other row leaves those columns empty, and MK
+ * wajib rows are empty throughout.
  */
 class Form8Generator extends FormulirWord
 {
@@ -36,7 +38,7 @@ class Form8Generator extends FormulirWord
     protected function isi(Section $section, Mahasiswa $mahasiswa): void
     {
         $data = $this->rekap->untuk($mahasiswa);
-        $mahasiswa->loadMissing(['pengajuanMk.mkAsal']);
+        $mahasiswa->loadMissing(['pengajuanMk.mkAsal', 'pengajuanMk.bukti', 'pengajuanMk.lampiranLama']);
         $b = $mahasiswa->biodata;
         $p = $mahasiswa->pendidikanTerakhir;
 
@@ -67,13 +69,13 @@ class Form8Generator extends FormulirWord
             fn ($a, $b) => $a->matakuliah->id <=> $b->matakuliah->id,
         ])->values();
 
-        $this->tabel($section, $baris);
+        $this->tabel($section, $baris, $mahasiswa->lulusanSmaSmk());
 
         $section->addText('* Status diisi dari hasil rapat pleno program studi.', ['italic' => true, 'size' => 9], ['spaceBefore' => 120]);
         $this->blokKoordinator($section, $mahasiswa, 5200);
     }
 
-    private function tabel(Section $section, $baris): void
+    private function tabel(Section $section, $baris, bool $lulusanSmaSmk): void
     {
         $k = self::KOLOM;
         $abu = ['bgColor' => 'D9D9D9', 'valign' => 'center'];
@@ -113,19 +115,21 @@ class Form8Generator extends FormulirWord
 
         foreach ($baris as $i => $r) {
             $mk = $r->matakuliah;
-            $transkrip = $this->transkrip($r);
-            // Recognised only when the pleno/SK recognises it AND the student entered the
-            // transcript's SKS and grade; the printed SKS and grade are that transcript entry.
+            $transkrip = $this->transkrip($r, $lulusanSmaSmk);
+            // Recognised only when the pleno/SK recognises it AND the student ticked a transcript
+            // (not a high-school one) and entered its SKS and grade; those are printed here.
             $diakui = $r->status === 'Direkognisi' && $transkrip !== null;
+            // A course that must be taken in class (MK wajib) stays empty across the row.
             $status = match (true) {
                 $diakui => 'Direkognisi',
+                ! $r->direkognisi => '',
                 $r->status === null && $r->pengajuan !== null => '',
                 default => 'Tidak Direkognisi',
             };
-            // Transfer: every PNB course's SKS (as entered by the admin). Perolehan: the SKS on
-            // the student's transcript, only for a recognised course.
-            $total['transfer'] += (int) $mk->sks;
+            // Transfer: the PNB course's SKS, perolehan: the transcript's SKS, both only for a
+            // course recognised from a transcript.
             if ($diakui) {
+                $total['transfer'] += (int) $mk->sks;
                 $total['diakui'] += (int) $mk->sks;
                 $total['perolehan'] += (int) $transkrip->sks_asal;
             }
@@ -134,11 +138,11 @@ class Form8Generator extends FormulirWord
             $tabel->addCell($k['no'])->addText((string) ($i + 1), self::TEKS, self::TENGAH);
             $tabel->addCell($k['kode'])->addText($mk->kode, self::TEKS, ['spaceAfter' => 0]);
             $tabel->addCell($k['nama'])->addText($mk->nama, self::TEKS, ['spaceAfter' => 0]);
-            $tabel->addCell($k['transfer'])->addText((string) $mk->sks, self::TEKS, self::TENGAH);
+            $tabel->addCell($k['transfer'])->addText($diakui ? (string) $mk->sks : '', self::TEKS, self::TENGAH);
             $tabel->addCell($k['perolehan'])->addText($diakui ? (string) $transkrip->sks_asal : '', self::TEKS, self::TENGAH);
             $tabel->addCell($k['huruf'])->addText($diakui ? strtoupper((string) $transkrip->nilai_huruf_asal) : '', self::TEKS, self::TENGAH);
             $tabel->addCell($k['status'])->addText($status, self::TEKS, self::TENGAH);
-            $tabel->addCell($k['keterangan'])->addText($this->keterangan($r, $transkrip), ['size' => 8], ['spaceAfter' => 0]);
+            $tabel->addCell($k['keterangan'])->addText($this->keterangan($r, $transkrip, $lulusanSmaSmk), ['size' => 8], ['spaceAfter' => 0]);
         }
 
         $tebal = ['bold' => true, 'size' => 10];
@@ -156,20 +160,22 @@ class Form8Generator extends FormulirWord
     }
 
     /** The student's transcript entry for this course (SKS and grade both filled), if any. */
-    private function transkrip(object $r): ?MkAsal
+    private function transkrip(object $r, bool $lulusanSmaSmk): ?MkAsal
     {
-        return $r->pengajuan?->mkAsal->first(fn (MkAsal $a) => filled($a->sks_asal) && filled($a->nilai_huruf_asal));
+        return $r->pengajuan?->mkAsalTranskrip($lulusanSmaSmk)
+            ->first(fn (MkAsal $a) => filled($a->sks_asal) && filled($a->nilai_huruf_asal));
     }
 
-    private function keterangan(object $r, ?MkAsal $transkrip): string
+    private function keterangan(object $r, ?MkAsal $transkrip, bool $lulusanSmaSmk): string
     {
-        // Not submitted, or outside the scheme: the status column already says Tidak Direkognisi.
-        if (! $r->pengajuan) {
+        // Not submitted, or a course that must be taken in class: nothing to explain.
+        if (! $r->pengajuan || ! $r->direkognisi) {
             return '';
         }
 
         if ($r->status === 'Direkognisi' && ! $transkrip) {
-            return 'Tidak ada isian SKS & nilai transkrip';
+            // Only worth a note when a transcript was ticked but its SKS/grade were never entered.
+            return ! $lulusanSmaSmk && $r->pengajuan->pakaiTranskrip() ? 'SKS & nilai transkrip belum diisi' : '';
         }
 
         if ($r->status || $r->rata_rata === null) {

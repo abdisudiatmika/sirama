@@ -28,6 +28,9 @@ abstract class FormulirTransferSks extends FormulirWord
 
     protected const TENGAH = ['alignment' => Jc::CENTER, 'spaceAfter' => 0];
 
+    /** Set per document: a high-school graduate has no college transcript to transfer. */
+    protected bool $lulusanSmaSmk = false;
+
     public function __construct(private RekapitulasiService $rekap) {}
 
     abstract protected function judul(): string;
@@ -102,6 +105,7 @@ abstract class FormulirTransferSks extends FormulirWord
         $mahasiswa->loadMissing(['user', 'prodi', 'biodata', 'pendidikanTerakhir']);
         $penugasan = $this->penugasanVarian($mahasiswa);
         $b = $mahasiswa->biodata;
+        $this->lulusanSmaSmk = $mahasiswa->lulusanSmaSmk();
 
         $section->addText($this->judul(), ['bold' => true, 'size' => 13], ['alignment' => Jc::CENTER, 'spaceAfter' => 240]);
 
