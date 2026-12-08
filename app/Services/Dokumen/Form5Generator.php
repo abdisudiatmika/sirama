@@ -203,7 +203,9 @@ class Form5Generator extends FormulirWord
         $kiri = ['spaceAfter' => 0];
 
         foreach ($cpmkList->values() as $i => $cpmk) {
-            $status = $tidakDiajukan ? 'belum_mampu' : $selfPerCpmk->get($cpmk->id)?->status;
+            // A submitted course whose self-assessment was never filled in (legacy data, SK
+            // import) counts as "Ya"; only an explicit "Tidak" from the student stays.
+            $status = $tidakDiajukan ? 'belum_mampu' : ($selfPerCpmk->get($cpmk->id)?->status ?? 'mampu');
             $vatm = $vatmPerCpmk->get($cpmk->id);
 
             $tabel->addRow(null, ['cantSplit' => true]);

@@ -11,6 +11,7 @@ use App\Models\Matakuliah;
 use App\Models\PengajuanMk;
 use App\Models\Penilaian;
 use App\Models\PenugasanAsesor;
+use App\Models\SelfAssessment;
 use App\Models\Prodi;
 use App\Models\Skema;
 use App\Models\User;
@@ -474,7 +475,16 @@ class ImporNilaiAdminTest extends TestCase
         $lama = PengajuanMk::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $wajib->id, 'nilai_mandiri_angka' => 80, 'nilai_mandiri_huruf' => 'AB']);
         Penilaian::create(['pengajuan_mk_id' => $lama->id, 'asesor_id' => $this->asesor[1]->id, 'jenis' => 'informal', 'nilai' => 85, 'nilai_akhir' => 85]);
 
+        // Submitted courses: no self-assessment at all -> "Ya"; an explicit "Tidak" stays.
+        $biaya = Matakuliah::where('nama', 'Akuntansi Biaya')->first();
+        $pajak = Matakuliah::where('nama', 'Perpajakan')->first();
+        $biaya->cpmk()->create(['kode' => 'CP1', 'deskripsi' => 'Menghitung HPP', 'urutan' => 1]);
+        $cpPajak = $pajak->cpmk()->create(['kode' => 'CP1', 'deskripsi' => 'Menghitung PPh', 'urutan' => 1]);
+        SelfAssessment::create(['pengajuan_mk_id' => PengajuanMk::where('matakuliah_id', $pajak->id)->value('id'), 'cpmk_id' => $cpPajak->id, 'status' => 'belum_mampu']);
+
         $xml = $this->xmlForm(5, 1);
+        $this->assertStringStartsWith('|1|Menghitung HPP|√||', $this->barisForm($xml, 'Menghitung HPP'));
+        $this->assertStringStartsWith('|1|Menghitung PPh||√|', $this->barisForm($xml, 'Menghitung PPh'));
         foreach (['Akuntansi Biaya', 'Perpajakan', 'Akuntansi Internasional'] as $nama) {
             $this->assertStringContainsString('Mata Kuliah : '.$nama.'<', $xml);
         }

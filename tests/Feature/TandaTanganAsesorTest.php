@@ -174,8 +174,9 @@ class TandaTanganAsesorTest extends TestCase
             return substr_count($xml, '>√<');
         };
 
-        $this->assertSame(8, $centang(1)); // 2 indicators x 4 columns, filled automatically
-        $this->assertSame(1, $centang(2)); // the assessor's own ticks win
+        // Every count includes 2 "Ya" ticks: the empty self-assessment counts as "Ya".
+        $this->assertSame(2 + 8, $centang(1)); // 2 indicators x 4 columns, filled automatically
+        $this->assertSame(2 + 1, $centang(2)); // the assessor's own ticks win
     }
 
     public function test_penandatangan_prodi_dicetak_di_form_6_8_dan_rekap(): void
