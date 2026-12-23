@@ -51,7 +51,7 @@ class Form8Generator extends FormulirWord
             ['No HP', $b?->telp_rumah_hp],
             ['e-mail', $b->email ?? $mahasiswa->user->email],
             ['Jenis Pendidikan sebelumnya', $this->jenisPendidikan($p)],
-            ['Program Pendidikan sebelumnya', $p ? ($p->jenjangTerakhir() === 'SMA/SMK' || blank($p->nama_pt)
+            ['Program Pendidikan sebelumnya', $p ? ($p->jenjangTerakhir() === 'SMA/SMK' || $p->namaPt() === null
                 ? $p->nama_sekolah
                 : collect([$p->jurusan_prodi, $p->nama_pt])->filter()->implode(', ')) : null],
         ] as [$label, $nilai]) {
@@ -159,11 +159,21 @@ class Form8Generator extends FormulirWord
         return $p?->jenjangTerakhir();
     }
 
-    /** The student's transcript entry for this course (SKS and grade both filled), if any. */
+    /**
+     * The student's transcript entry for this course (SKS and grade both filled), if any.
+     * Only those two are printed here, so an entry whose course name is still "-" counts
+     * too; one with a real name is preferred.
+     */
     private function transkrip(object $r, bool $lulusanSmaSmk): ?MkAsal
     {
-        return $r->pengajuan?->mkAsalTranskrip($lulusanSmaSmk)
-            ->first(fn (MkAsal $a) => filled($a->sks_asal) && filled($a->nilai_huruf_asal));
+        if ($lulusanSmaSmk || ! $r->pengajuan?->pakaiTranskrip()) {
+            return null;
+        }
+
+        return $r->pengajuan->mkAsal
+            ->filter(fn (MkAsal $a) => filled($a->sks_asal) && filled($a->nilai_huruf_asal))
+            ->sortByDesc(fn (MkAsal $a) => $a->berisi())
+            ->first();
     }
 
     private function keterangan(object $r, ?MkAsal $transkrip, bool $lulusanSmaSmk): string

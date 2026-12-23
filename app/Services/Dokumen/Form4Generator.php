@@ -54,7 +54,7 @@ class Form4Generator extends FormulirWord
         $this->judulBagian($section, 'RIWAYAT PENDIDIKAN');
         $pendidikan = array_values(array_filter([
             $p?->nama_sekolah ? [$p->nama_sekolah, $p->tahun_lulus_sekolah, null] : null,
-            $p?->nama_pt ? [$p->nama_pt, $p->tahun_lulus_pt, trim(($p->program ? $p->program.' ' : '').$p->jurusan_prodi)] : null,
+            $p?->namaPt() ? [$p->namaPt(), $p->tahun_lulus_pt, trim(($p->program ? $p->program.' ' : '').$p->jurusan_prodi)] : null,
         ]));
         $this->tabelIsian(
             $section,

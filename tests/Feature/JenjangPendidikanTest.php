@@ -57,6 +57,22 @@ class JenjangPendidikanTest extends TestCase
         $this->assertSame(['D2', null], [$p->jenjang, $p->program]); // the old Program list had no D1/D2
     }
 
+    public function test_perguruan_tinggi_strip_atau_nol_dianggap_lulusan_sma(): void
+    {
+        $this->pendidikan(['jenjang' => null]);
+        $label = fn () => app(RekapitulasiService::class)->jenjangSebelumnya($this->mhs->fresh());
+
+        foreach (['-', '0', ' - ', ''] as $kosong) {
+            $this->mhs->pendidikanTerakhir()->update(['nama_pt' => $kosong]);
+            $this->assertSame('SMA/SMK SMAN 1 Tabanan', $label());
+            $this->assertTrue($this->mhs->fresh()->lulusanSmaSmk());
+        }
+
+        // A school name that is only the level isn't printed twice.
+        $this->mhs->pendidikanTerakhir()->update(['nama_sekolah' => 'SMA/SMK']);
+        $this->assertSame('SMA/SMK', $label());
+    }
+
     public function test_jenjang_dipakai_di_formulir(): void
     {
         $this->pendidikan(['jenjang' => 'SMA/SMK']);

@@ -4,14 +4,15 @@ namespace App\Services\Dokumen;
 
 use App\Models\Bukti;
 use App\Models\PengajuanMk;
+use App\Models\Penilaian;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use PhpOffice\PhpWord\Element\Section;
 
 /**
  * Asesmen Transfer SKS dari Pendidikan Non-Formal: which kinds of evidence
- * the student attached to each course, next to the target course, with that
- * assessor's non-formal (informal) result.
+ * the student attached to each course, next to the target course, with the
+ * assessors' result and notes for it.
  */
 class Form7Generator extends FormulirTransferSks
 {
@@ -44,15 +45,43 @@ class Form7Generator extends FormulirTransferSks
         return 'ASESMEN TRANSFER SKS DARI PENDIDIKAN NON FORMAL';
     }
 
-    protected function jenisPenilaian(): string
+    protected function jenisPenilaian(): ?string
     {
-        return 'informal';
+        return null;
+    }
+
+    /**
+     * One row per assessor: their non-formal assessment, or their formal one when they
+     * scored the course only through its transcript (this form lists that evidence too).
+     * A note left blank on the non-formal row is taken from the same assessor's formal row.
+     *
+     * @param  Collection<int, Penilaian>  $penilaian
+     * @return Collection<int, Penilaian>
+     */
+    private function penilaianPerAsesor(Collection $penilaian): Collection
+    {
+        return $penilaian->groupBy('asesor_id')->map(function (Collection $baris) {
+            $formal = $baris->firstWhere('jenis', 'formal');
+            $informal = $baris->firstWhere('jenis', 'informal');
+            if (! $formal || ! $informal) {
+                return $informal ?? $formal;
+            }
+
+            $gabungan = clone $informal;
+            foreach (['catatan_kesenjangan', 'catatan_reviewer'] as $kolom) {
+                if ($this->catatanKosong($informal->{$kolom})) {
+                    $gabungan->{$kolom} = $formal->{$kolom} ?: $informal->{$kolom};
+                }
+            }
+
+            return $gabungan;
+        })->filter()->values();
     }
 
     /** Courses with non-formal evidence or a non-formal assessment. */
     protected function termasuk(PengajuanMk $p): bool
     {
-        return $p->penilaian->isNotEmpty() || $p->bukti->contains('kategori', 'informal');
+        return $p->penilaian->contains('jenis', 'informal') || $p->bukti->contains('kategori', 'informal');
     }
 
     /**
@@ -121,7 +150,8 @@ class Form7Generator extends FormulirTransferSks
         }
 
         foreach ($pengajuan as $i => $p) {
-            $hasil = $this->hasil($p->penilaian, (int) $p->matakuliah->skor_minimum);
+            $penilaian = $this->penilaianPerAsesor($p->penilaian);
+            $hasil = $this->hasil($penilaian, (int) $p->matakuliah->skor_minimum);
             $adaBukti = $p->bukti->map(fn (Bukti $b) => $this->kolomBukti($b))
                 ->concat($p->lampiranLama->map(fn ($l) => self::KOLOM_LABEL_LAMA[$l->label] ?? null))
                 ->filter()->flip();
@@ -133,9 +163,9 @@ class Form7Generator extends FormulirTransferSks
             }
             $tabel->addCell($k['nama_tujuan'])->addText($p->matakuliah->nama, self::TEKS, ['spaceAfter' => 0]);
             $this->daftar($tabel->addCell($k['cp_tujuan']), $p->matakuliah->cpmk->pluck('deskripsi'), bernomor: true);
-            $tabel->addCell($k['kesenjangan'])->addText($this->gabungCatatan($p->penilaian, 'catatan_kesenjangan'), self::TEKS, ['spaceAfter' => 0]);
+            $tabel->addCell($k['kesenjangan'])->addText($this->gabungCatatan($penilaian, 'catatan_kesenjangan'), self::TEKS, ['spaceAfter' => 0]);
             $tabel->addCell($k['hasil'])->addText((string) $hasil, self::TEKS + ['bold' => $hasil !== null], self::TENGAH);
-            $tabel->addCell($k['catatan'])->addText($this->gabungCatatan($p->penilaian, 'catatan_reviewer'), self::TEKS, ['spaceAfter' => 0]);
+            $tabel->addCell($k['catatan'])->addText($this->gabungCatatan($penilaian, 'catatan_reviewer'), self::TEKS, ['spaceAfter' => 0]);
         }
     }
 }

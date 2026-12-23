@@ -11,8 +11,8 @@ use App\Models\Matakuliah;
 use App\Models\PengajuanMk;
 use App\Models\Penilaian;
 use App\Models\PenugasanAsesor;
-use App\Models\SelfAssessment;
 use App\Models\Prodi;
+use App\Models\SelfAssessment;
 use App\Models\Skema;
 use App\Models\User;
 use App\Services\Dokumen\DokumenMahasiswaService;
@@ -448,6 +448,36 @@ class ImporNilaiAdminTest extends TestCase
 
         $xml8 = $this->xmlForm(8);
         $this->assertMatchesRegularExpression('/Akuntansi Biaya\|\|\|\|/', $this->barisForm($xml8, 'Akuntansi Biaya'));
+    }
+
+    public function test_form8_memakai_sks_dan_nilai_transkrip_walau_nama_mk_asal_strip(): void
+    {
+        [$biaya] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
+        $p = PengajuanMk::where('matakuliah_id', $biaya->id)->first();
+        $p->mkAsal()->create(['kode_asal' => '-', 'nama_mk_asal' => '-', 'sks_asal' => 2, 'nilai_huruf_asal' => 'B', 'cpmk_asal' => '-']);
+        HasilPleno::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $biaya->id, 'status' => 'Direkognisi', 'nilai_huruf' => 'A']);
+
+        // Not without a ticked transcript.
+        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|\|\|\|/', $this->barisForm($this->xmlForm(8), 'Akuntansi Biaya'));
+        $this->pakaiTranskrip($p);
+        $this->assertMatchesRegularExpression('/Akuntansi Biaya\|3\|2\|B\|Direkognisi\|/', $this->barisForm($this->xmlForm(8), 'Akuntansi Biaya'));
+    }
+
+    public function test_form7_memakai_penilaian_formal_bila_tidak_ada_nonformal(): void
+    {
+        [$biaya, $pajak] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
+        $nilai = fn ($mk, $jenis, $angka, $kesenjangan, $catatan) => Penilaian::create([
+            'pengajuan_mk_id' => PengajuanMk::where('matakuliah_id', $mk->id)->value('id'), 'asesor_id' => $this->asesor[1]->id, 'jenis' => $jenis,
+            'nilai' => $angka, 'nilai_akhir' => $angka, 'catatan_kesenjangan' => $kesenjangan, 'catatan_reviewer' => $catatan,
+        ]);
+        // Biaya: formal only. Pajak: both; the non-formal score wins, its blank note comes from the formal row.
+        $nilai($biaya, 'formal', 85, 'tidak ada', 'sesuai');
+        $nilai($pajak, 'formal', 85, 'gap formal', 'catatan formal');
+        $nilai($pajak, 'informal', 50, '-', 'catatan nonformal');
+
+        $xml = $this->xmlForm(7);
+        $this->assertStringEndsWith('|tidak ada|Lulus|sesuai', $this->barisForm($xml, 'Akuntansi Biaya'));
+        $this->assertStringEndsWith('|gap formal|Tidak Lulus|catatan nonformal', $this->barisForm($xml, 'Perpajakan'));
     }
 
     public function test_form8_mk_wajib_kosong_dan_transkrip_belum_diisi(): void

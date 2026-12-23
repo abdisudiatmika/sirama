@@ -30,14 +30,27 @@ class PendidikanTerakhir extends Model
      */
     public function jenjangTerakhir(): string
     {
-        return $this->jenjang ?: ($this->program ?: (filled($this->nama_pt) ? 'D3' : 'SMA/SMK'));
+        return $this->jenjang ?: ($this->program ?: ($this->namaPt() !== null ? 'D3' : 'SMA/SMK'));
+    }
+
+    /** The college name, or null when there is none: high-school graduates typed "-" or "0" in the old system. */
+    public function namaPt(): ?string
+    {
+        $nama = trim((string) $this->nama_pt);
+
+        return preg_match('/^[\s\-–—.0]*$/u', $nama) ? null : $nama;
     }
 
     /** "D3 Politeknik Negeri Bali" or "SMA/SMK SMAN 1 Tabanan": level plus the institution. */
     public function labelJenjang(): string
     {
         $jenjang = $this->jenjangTerakhir();
-        $institusi = $jenjang === 'SMA/SMK' || blank($this->nama_pt) ? $this->nama_sekolah : $this->nama_pt;
+        $institusi = $jenjang === 'SMA/SMK' ? $this->nama_sekolah : ($this->namaPt() ?? $this->nama_sekolah);
+
+        // Some students typed only the kind of school as its name; don't print it twice.
+        if ($jenjang === 'SMA/SMK' && preg_match('/^\s*(SMA|SMK|SMA\s*\/\s*SMK)\s*$/i', (string) $institusi)) {
+            return $jenjang;
+        }
 
         return trim($jenjang.' '.$institusi);
     }

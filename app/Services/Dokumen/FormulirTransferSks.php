@@ -35,8 +35,8 @@ abstract class FormulirTransferSks extends FormulirWord
 
     abstract protected function judul(): string;
 
-    /** 'formal' or 'informal' — which penilaian rows this form reports. */
-    abstract protected function jenisPenilaian(): string;
+    /** 'formal' or 'informal' — which penilaian rows this form loads; null for both. */
+    abstract protected function jenisPenilaian(): ?string;
 
     abstract protected function termasuk(PengajuanMk $pengajuan): bool;
 
@@ -88,11 +88,16 @@ abstract class FormulirTransferSks extends FormulirWord
     {
         $catatan = $penilaian->pluck($kolom)->map(fn ($v) => trim((string) $v))->filter();
         // A lone "-" or "." means the assessor left it blank; only keep it if nobody wrote anything.
-        $berisi = $catatan->reject(fn ($v) => preg_match('/^[\s\-–—.]*$/u', $v));
+        $berisi = $catatan->reject(fn ($v) => $this->catatanKosong($v));
 
         return ($berisi->isNotEmpty() ? $berisi : $catatan->take(1))
             ->unique(fn ($v) => mb_strtolower($v))
             ->implode('; ');
+    }
+
+    protected function catatanKosong(?string $catatan): bool
+    {
+        return preg_match('/^[\s\-–—.]*$/u', (string) $catatan) === 1;
     }
 
     public function daftarVarian(Mahasiswa $mahasiswa): array
@@ -187,7 +192,7 @@ abstract class FormulirTransferSks extends FormulirWord
                 'mkAsal',
                 'bukti',
                 'lampiranLama',
-                'penilaian' => fn ($q) => $q->where('jenis', $this->jenisPenilaian()),
+                'penilaian' => fn ($q) => $q->when($this->jenisPenilaian(), fn ($q, $jenis) => $q->where('jenis', $jenis)),
             ])
             ->get();
     }
