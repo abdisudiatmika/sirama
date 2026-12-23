@@ -74,6 +74,15 @@ class PengajuanMk extends Model
     }
 
     /**
+     * Whether this course is a formal transfer (Forms 6 and 8): a college transcript is
+     * ticked as its evidence. A high-school graduate has no such transcript.
+     */
+    public function lewatTranskrip(bool $lulusanSmaSmk): bool
+    {
+        return ! $lulusanSmaSmk && $this->pakaiTranskrip();
+    }
+
+    /**
      * The prior courses that count as a transcript credit transfer (Forms 6 and 8,
      * SIAKAD): only when the transcript was ticked as evidence, the student is not
      * a high-school graduate, and the entry names a real course.

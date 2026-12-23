@@ -401,7 +401,7 @@ class ImporNilaiAdminTest extends TestCase
         $this->assertSame('selesai_dinilai', $this->mahasiswa->fresh()->status_berkas);
     }
 
-    public function test_form6_hasil_kosong_bila_mk_asal_hanya_strip(): void
+    public function test_form6_hasil_muncul_bila_transkrip_dicentang_walau_mk_asal_strip(): void
     {
         [$biaya, $pajak] = $this->mahasiswa->skema->matakuliah()->orderBy('kode')->get()->all();
         $pengajuan = PengajuanMk::where('mahasiswa_id', $this->mahasiswa->id)->get()->keyBy('matakuliah_id');
@@ -418,8 +418,9 @@ class ImporNilaiAdminTest extends TestCase
         $xml = $zip->getFromName('word/document.xml');
         $zip->close();
 
-        // Only the course with a real prior course shows a result.
-        $this->assertSame(1, substr_count($xml, '>Lulus<'));
+        // Both rest on a ticked transcript; the one without a real prior course leaves its name empty.
+        $this->assertSame(2, substr_count($xml, '>Lulus<'));
+        $this->assertMatchesRegularExpression('/\|\|\|\|Perpajakan\|/', $this->barisForm($xml, 'Perpajakan'));
     }
 
     public function test_form6_kosong_tanpa_centang_transkrip_atau_lulusan_sma(): void
@@ -491,7 +492,8 @@ class ImporNilaiAdminTest extends TestCase
 
         $xml = $this->xmlForm(8);
         $this->assertMatchesRegularExpression('/MKW001\|Akuntansi Internasional\|\|\|\|\|$/', $this->barisForm($xml, 'Akuntansi Internasional'));
-        $this->assertStringContainsString('SKS &amp; nilai transkrip belum diisi', $this->barisForm($xml, 'Akuntansi Biaya'));
+        // Transcript ticked but never typed in: the Form 3 grade prints, the unknown SKS is not guessed.
+        $this->assertStringEndsWith('|3||AB|Direkognisi|SKS transkrip belum diisi', $this->barisForm($xml, 'Akuntansi Biaya'));
         $this->assertStringNotContainsString('Tidak diajukan', $xml);
     }
 
