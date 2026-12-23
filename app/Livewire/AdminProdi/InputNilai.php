@@ -15,7 +15,7 @@ use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
 /**
- * Bulk entry of assessor scores: download one Excel for many students, fill
+ * Bulk entry of assessor scores and notes: download one Excel for many students, fill
  * it, upload it, review what would change, then save. Per-student entry stays
  * in the student panel; both use NilaiAdminService and the same rules.
  */
@@ -34,7 +34,7 @@ class InputNilai extends Component
     /** @var TemporaryUploadedFile|null */
     public $file = null;
 
-    /** @var array{galat: list<string>, ringkasan: array{nilai:int, berubah:int, mahasiswa: list<array{nim:string, nama:string, berubah:int}>}}|null */
+    /** @var array{galat: list<string>, ringkasan: array{nilai:int, berubah:int, catatan:int, mahasiswa: list<array{nim:string, nama:string, berubah:int, catatan:int}>}}|null */
     public ?array $pratinjau = null;
 
     public ?string $pesan = null;
@@ -64,9 +64,9 @@ class InputNilai extends Component
             return;
         }
 
-        $berubah = $nilai->simpanRencana($hasil['rencana'], Auth::id());
+        $berubah = $nilai->simpanRencana($hasil['rencana'], Auth::id(), $hasil['catatan']);
         $jumlahMahasiswa = count($hasil['ringkasan']['mahasiswa']);
-        $this->pesan = "{$berubah} nilai disimpan untuk {$jumlahMahasiswa} mahasiswa. Status berkas sudah diperbarui.";
+        $this->pesan = "{$berubah} nilai dan {$hasil['ringkasan']['catatan']} catatan disimpan untuk {$jumlahMahasiswa} mahasiswa. Status berkas sudah diperbarui.";
         $this->reset('file', 'pratinjau');
     }
 

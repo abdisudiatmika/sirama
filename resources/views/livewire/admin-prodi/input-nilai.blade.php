@@ -1,5 +1,5 @@
 <div>
-    <x-page-header title="Input Nilai" subtitle="Masukkan nilai asesor untuk banyak mahasiswa sekaligus lewat satu file Excel.">
+    <x-page-header title="Input Nilai" subtitle="Masukkan nilai, kesenjangan, dan catatan asesor untuk banyak mahasiswa sekaligus lewat satu file Excel.">
         <x-slot:actions>
             <x-prodi-switcher :options="$prodiOptions" :selected="$prodiId" />
         </x-slot:actions>
@@ -19,7 +19,7 @@
                 <span class="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">1</span>
                 <h2 class="font-semibold text-slate-900">Unduh template</h2>
             </div>
-            <p class="mb-4 text-sm text-slate-500">Pilih mahasiswa yang akan dinilai. Template berisi satu baris per mahasiswa per mata kuliah yang diajukan, sudah terisi nilai yang ada.</p>
+            <p class="mb-4 text-sm text-slate-500">Pilih mahasiswa yang akan dinilai. Template berisi satu baris per mahasiswa per mata kuliah yang diajukan, sudah terisi nilai dan catatan yang ada. Filter kolom Status Catatan di Excel untuk melihat MK yang kesenjangan atau catatannya masih kosong.</p>
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <select wire:model.live="filterSkemaId" class="rounded-lg border-0 px-3 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600">
@@ -59,7 +59,7 @@
                 <span class="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">2</span>
                 <h2 class="font-semibold text-slate-900">Unggah dan periksa</h2>
             </div>
-            <p class="mb-4 text-sm text-slate-500">Isi kolom Asesor 1–3 dengan nilai 0–100. Sel kosong tidak mengubah nilai yang sudah ada. Sistem memeriksa file dulu; nilai baru tersimpan setelah Anda klik Simpan.</p>
+            <p class="mb-4 text-sm text-slate-500">Isi kolom Asesor 1–3 dengan nilai 0–100, serta kolom Kesenjangan dan Catatan tiap asesor. Sel kosong tidak mengubah isi yang sudah ada. Sistem memeriksa file dulu; isinya baru tersimpan setelah Anda klik Simpan.</p>
 
             <form wire:submit="periksa" class="flex flex-wrap items-center gap-3">
                 <input type="file" wire:model="file" accept=".xlsx" class="block w-full min-w-0 flex-1 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200">
@@ -82,24 +82,25 @@
                 </div>
                 <div class="flex gap-2">
                     <button wire:click="batal" class="rounded-lg px-4 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Batal</button>
-                    <button wire:click="simpan" wire:loading.attr="disabled" wire:target="simpan" @disabled($pratinjau['galat'] || ! $r['berubah'])
-                        wire:confirm="Simpan {{ $r['berubah'] }} nilai untuk {{ count($r['mahasiswa']) }} mahasiswa?"
+                    <button wire:click="simpan" wire:loading.attr="disabled" wire:target="simpan" @disabled($pratinjau['galat'] || ! ($r['berubah'] + $r['catatan']))
+                        wire:confirm="Simpan {{ $r['berubah'] }} nilai dan {{ $r['catatan'] }} catatan untuk {{ count($r['mahasiswa']) }} mahasiswa?"
                         class="rounded-lg bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40">
-                        <span wire:loading.remove wire:target="simpan">Simpan Nilai</span>
+                        <span wire:loading.remove wire:target="simpan">Simpan</span>
                         <span wire:loading wire:target="simpan">Menyimpan…</span>
                     </button>
                 </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <div class="rounded-lg bg-slate-50 px-4 py-3"><p class="text-xs text-slate-500">Nilai terbaca</p><p class="text-xl font-semibold text-slate-900">{{ number_format($r['nilai'], 0, ',', '.') }}</p></div>
                 <div class="rounded-lg bg-emerald-50 px-4 py-3"><p class="text-xs text-emerald-700">Nilai baru / berubah</p><p class="text-xl font-semibold text-emerald-800">{{ number_format($r['berubah'], 0, ',', '.') }}</p></div>
+                <div class="rounded-lg bg-emerald-50 px-4 py-3"><p class="text-xs text-emerald-700">Catatan baru / berubah</p><p class="text-xl font-semibold text-emerald-800">{{ number_format($r['catatan'], 0, ',', '.') }}</p></div>
                 <div class="rounded-lg {{ $pratinjau['galat'] ? 'bg-rose-50' : 'bg-slate-50' }} px-4 py-3"><p class="text-xs {{ $pratinjau['galat'] ? 'text-rose-700' : 'text-slate-500' }}">Masalah</p><p class="text-xl font-semibold {{ $pratinjau['galat'] ? 'text-rose-700' : 'text-slate-900' }}">{{ count($pratinjau['galat']) }}</p></div>
             </div>
 
             @if ($pratinjau['galat'])
                 <div class="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                    <p class="font-semibold">Perbaiki masalah berikut di file, lalu unggah dan periksa lagi. Belum ada nilai yang disimpan.</p>
+                    <p class="font-semibold">Perbaiki masalah berikut di file, lalu unggah dan periksa lagi. Belum ada yang disimpan.</p>
                     <ul class="mt-2 list-disc space-y-0.5 pl-5">
                         @foreach (array_slice($pratinjau['galat'], 0, 20) as $g)
                             <li>{{ $g }}</li>
@@ -109,8 +110,8 @@
                         <p class="mt-1">… dan {{ count($pratinjau['galat']) - 20 }} masalah lain.</p>
                     @endif
                 </div>
-            @elseif (! $r['berubah'])
-                <p class="mt-4 text-sm text-slate-500">Tidak ada nilai yang berbeda dari yang sudah tersimpan.</p>
+            @elseif (! ($r['berubah'] + $r['catatan']))
+                <p class="mt-4 text-sm text-slate-500">Tidak ada nilai atau catatan yang berbeda dari yang sudah tersimpan.</p>
             @else
                 <div class="mt-4 overflow-x-auto rounded-lg border border-slate-200">
                     <table class="min-w-full divide-y divide-slate-200 text-sm">
@@ -119,6 +120,7 @@
                                 <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">NIM</th>
                                 <th class="px-4 py-2.5 text-left text-xs font-semibold uppercase tracking-wide text-slate-500">Nama</th>
                                 <th class="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Nilai baru / berubah</th>
+                                <th class="px-4 py-2.5 text-right text-xs font-semibold uppercase tracking-wide text-slate-500">Catatan baru / berubah</th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-slate-100">
@@ -127,6 +129,7 @@
                                     <td class="px-4 py-2 font-mono text-slate-600">{{ $m['nim'] }}</td>
                                     <td class="px-4 py-2 text-slate-900">{{ $m['nama'] }}</td>
                                     <td class="px-4 py-2 text-right font-semibold text-emerald-700">{{ $m['berubah'] }}</td>
+                                    <td class="px-4 py-2 text-right font-semibold text-emerald-700">{{ $m['catatan'] }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
