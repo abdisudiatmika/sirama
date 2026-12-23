@@ -13,6 +13,7 @@ use App\Models\Skema;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class WizardMkWajibTest extends TestCase
@@ -54,5 +55,39 @@ class WizardMkWajibTest extends TestCase
         $uji->call('centangSemuaMampuGlobal');
         $this->assertNull(SelfAssessment::whereHas('pengajuanMk', fn ($q) => $q->where('matakuliah_id', $wajib->id))->value('status'));
         $this->assertSame(2, PengajuanMk::where('mahasiswa_id', $mhs->id)->count());
+    }
+
+    public function test_berkas_sistem_lama_tampil_di_form_2_dan_berlaku_sebagai_bukti(): void
+    {
+        $prodi = Prodi::create(['kode' => 'AKM', 'nama' => 'Akuntansi Manajerial', 'jenjang' => 'D4', 'is_aktif' => true]);
+        $skema = Skema::create(['prodi_id' => $prodi->id, 'nama' => 'Reguler', 'jenis' => 'RPL', 'tahun_akademik' => '2026/2027', 'is_aktif' => true]);
+        $buatMhs = fn (string $nim) => Mahasiswa::create(['user_id' => User::factory()->create()->id, 'prodi_id' => $prodi->id, 'skema_id' => $skema->id, 'nim' => $nim, 'tahun_masuk' => 2026, 'status_berkas' => 'dikembalikan']);
+        $mhs = $buatMhs('2026010001');
+        $lain = $buatMhs('2026010002');
+        $mk = Matakuliah::create(['prodi_id' => $prodi->id, 'kode' => 'MKB001', 'nama' => 'Akuntansi Biaya', 'sks' => 3, 'skor_minimum' => 66, 'dapat_direkognisi' => true, 'is_aktif' => true]);
+        $skema->matakuliah()->attach($mk->id, ['direkognisi' => true]);
+        $p = PengajuanMk::create(['mahasiswa_id' => $mhs->id, 'matakuliah_id' => $mk->id, 'nilai_mandiri_angka' => 80, 'nilai_mandiri_huruf' => 'AB']);
+        $berkas = fn (string $label, string $nama, int $id) => $mhs->lampiranLama()->create(['legacy_id' => $id, 'label' => $label, 'nama_file' => $nama, 'path' => 'uploads/'.$nama, 'mime_type' => 'application/pdf', 'ukuran' => 10]);
+
+        // A CV alone is not evidence of prior learning.
+        $p->lampiranLama()->attach($berkas('cv', 'riwayat.pdf', 1)->id);
+        $uji = Livewire::actingAs($mhs->user)->test(Wizard::class);
+        $uji->set('step', 2)->assertSee('riwayat.pdf')->call('lanjutKeForm3')->assertSet('step', 2);
+        $uji->set('step', 3)->call('lanjutKeForm4')->assertSet('step', 3);
+
+        $transkrip = $berkas('transkrip', 'transkrip.pdf', 2);
+        $p->lampiranLama()->attach($transkrip->id);
+        $uji->set('step', 2)->assertSee('transkrip.pdf')->call('lanjutKeForm3')->assertSet('step', 3)->assertDontSee('Belum lengkap');
+        $uji->call('bukaLengkapi', $mk->id)->assertSee('Sudah terlampir dari sistem lama')->call('simpanLengkapi')->assertHasNoErrors();
+        $uji->call('lanjutKeForm4')->assertSet('step', 4);
+        $uji->set('step', 6)->assertSee('Akuntansi Biaya')->call('lanjutKeRingkasan')->assertSet('step', 7);
+        $this->assertSame(2, $p->lampiranLama()->count());
+
+        // The files are personal: another student is refused.
+        Role::findOrCreate('mahasiswa');
+        $mhs->user->assignRole('mahasiswa');
+        $lain->user->assignRole('mahasiswa');
+        $this->actingAs($lain->user)->get(route('mahasiswa.arsip-lama.file', $transkrip))->assertForbidden();
+        $this->actingAs($mhs->user)->get(route('mahasiswa.arsip-lama.file', $transkrip))->assertNotFound();
     }
 }

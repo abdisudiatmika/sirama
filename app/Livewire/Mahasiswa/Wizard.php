@@ -359,7 +359,7 @@ class Wizard extends Component
 
     public function lanjutKeForm3(): void
     {
-        if (Bukti::where('mahasiswa_id', $this->mahasiswaId)->count() < 1) {
+        if (! Bukti::where('mahasiswa_id', $this->mahasiswaId)->exists() && ! $this->mhs()->lampiranLama()->sebagaiBukti()->exists()) {
             session()->flash('error', 'Minimal 1 bukti harus terdaftar sebelum lanjut.');
 
             return;
@@ -404,8 +404,14 @@ class Wizard extends Component
 
     public function simpanLengkapi(): void
     {
+        // Files carried over from the legacy system already count as this course's evidence.
+        $adaBuktiLama = PengajuanMk::where('mahasiswa_id', $this->mahasiswaId)
+            ->where('matakuliah_id', $this->lengkapiMatakuliahId)
+            ->whereHas('lampiranLama', fn ($q) => $q->sebagaiBukti())
+            ->exists();
+
         $data = $this->validate([
-            'lengkapiBuktiIds' => ['required', 'array', 'min:1'],
+            'lengkapiBuktiIds' => $adaBuktiLama ? ['array'] : ['required', 'array', 'min:1'],
             'lengkapiNilaiAngka' => ['required', 'integer', 'min:0', 'max:100'],
             'lengkapiNilaiHuruf' => ['required', 'in:A,AB,B,BC,C,D,E'],
         ], [
@@ -450,7 +456,8 @@ class Wizard extends Component
     public function lanjutKeForm4(): void
     {
         $belumLengkap = PengajuanMk::where($this->pengajuanSaya())
-            ->where(fn ($q) => $q->whereNull('nilai_mandiri_angka')->orWhereDoesntHave('bukti'))
+            ->where(fn ($q) => $q->whereNull('nilai_mandiri_angka')
+                ->orWhere(fn ($w) => $w->whereDoesntHave('bukti')->whereDoesntHave('lampiranLama', fn ($l) => $l->sebagaiBukti())))
             ->exists();
 
         if (PengajuanMk::where($this->pengajuanSaya())->count() === 0) {
@@ -653,14 +660,14 @@ class Wizard extends Component
     public function pengajuanBerbuktiFormal(): Collection
     {
         return PengajuanMk::where($this->pengajuanSaya())
-            ->with(['matakuliah', 'bukti', 'mkAsal'])
+            ->with(['matakuliah', 'bukti', 'lampiranLama', 'mkAsal'])
             ->get()
-            ->filter(fn ($p) => $p->bukti->contains('kategori', 'formal'));
+            ->filter(fn ($p) => $p->bukti->contains('kategori', 'formal') || $p->pakaiTranskrip());
     }
 
     public function lanjutKeRingkasan(): void
     {
-        $belum = $this->pengajuanBerbuktiFormal()->filter(fn ($p) => $p->mkAsal->isEmpty());
+        $belum = $this->pengajuanBerbuktiFormal()->filter(fn ($p) => $p->mkAsal->isEmpty() && $p->bukti->contains('kategori', 'formal'));
 
         if ($belum->isNotEmpty()) {
             session()->flash('error', 'Lengkapi data matakuliah asal untuk setiap matakuliah berbukti formal.');
@@ -708,7 +715,7 @@ class Wizard extends Component
         $buktiList = Bukti::where('mahasiswa_id', $this->mahasiswaId)->orderByDesc('created_at')->get();
 
         $pengajuanList = PengajuanMk::where($this->pengajuanSaya())
-            ->with(['matakuliah', 'bukti', 'selfAssessment.cpmk', 'mkAsal'])
+            ->with(['matakuliah', 'bukti', 'lampiranLama', 'selfAssessment.cpmk', 'mkAsal'])
             ->get()
             ->keyBy('matakuliah_id');
 
@@ -724,6 +731,7 @@ class Wizard extends Component
             'mhs' => $mhs,
             'matakuliahOptions' => $matakuliahOptions,
             'buktiList' => $buktiList,
+            'arsipLama' => $mhs->lampiranLama()->orderBy('id')->get(),
             'pengajuanList' => $pengajuanList,
             'lengkapiBuktiOptions' => $lengkapiBuktiOptions,
             'pengajuanBerbuktiFormal' => $this->step >= 6 ? $this->pengajuanBerbuktiFormal() : collect(),

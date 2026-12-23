@@ -46,7 +46,7 @@ class LampiranLamaController extends Controller
             ->setPrivate();
     }
 
-    private function izinkan(Mahasiswa $mahasiswa): void
+    protected function izinkan(Mahasiswa $mahasiswa): void
     {
         $prodiIds = Auth::user()->prodiDikelola()->pluck('prodi.id');
         abort_unless($prodiIds->contains($mahasiswa->prodi_id), 403);

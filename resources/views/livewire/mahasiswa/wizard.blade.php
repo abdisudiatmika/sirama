@@ -238,6 +238,22 @@
                     @endforelse
                 </div>
 
+                @if ($arsipLama->isNotEmpty())
+                    <h4 class="mt-6 text-sm font-semibold text-slate-800">Berkas dari sistem lama</h4>
+                    <p class="mt-1 text-sm text-slate-500">Berkas yang sudah Anda unggah di SIRAMA sebelumnya. Berkas ini tetap berlaku sebagai bukti, jadi tidak perlu diunggah ulang.</p>
+                    <div class="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200">
+                        @foreach ($arsipLama as $lampiran)
+                            <div class="flex items-start justify-between gap-4 px-4 py-3">
+                                <div class="flex items-center gap-2">
+                                    <x-badge color="indigo">{{ $lampiran->namaLabel() }}</x-badge>
+                                    <span class="text-sm text-slate-800">{{ $lampiran->nama_file }}</span>
+                                </div>
+                                <a href="{{ route('mahasiswa.arsip-lama.file', $lampiran) }}" target="_blank" rel="noopener" class="flex-shrink-0 text-sm font-medium text-indigo-600 hover:text-indigo-500">Lihat</a>
+                            </div>
+                        @endforeach
+                    </div>
+                @endif
+
                 <div class="mt-6 flex justify-between border-t border-slate-100 pt-6">
                     <button wire:click="kembali" class="rounded-lg px-5 py-2.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">Kembali</button>
                     <button wire:click="lanjutKeForm3" class="rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Lanjut</button>
@@ -272,7 +288,7 @@
 
                                 @if ($pengajuan)
                                     <div class="flex flex-shrink-0 items-center gap-3">
-                                        @if ($pengajuan->bukti->isNotEmpty() && $pengajuan->nilai_mandiri_angka !== null)
+                                        @if ($pengajuan->adaBukti() && $pengajuan->nilai_mandiri_angka !== null)
                                             <x-badge color="emerald">{{ $pengajuan->nilai_mandiri_angka }} / {{ $pengajuan->nilai_mandiri_huruf }}</x-badge>
                                         @else
                                             <x-badge color="amber">Belum lengkap</x-badge>
@@ -459,7 +475,7 @@
                     </div>
                     <div class="rounded-xl border border-slate-200 p-4">
                         <p class="text-xs font-medium uppercase text-slate-500">Bukti Terdaftar</p>
-                        <p class="mt-1 text-sm text-slate-800">{{ $buktiList->count() }} bukti</p>
+                        <p class="mt-1 text-sm text-slate-800">{{ $buktiList->count() }} bukti @if ($arsipLama->isNotEmpty()) · {{ $arsipLama->count() }} berkas dari sistem lama @endif</p>
                     </div>
                     <div class="rounded-xl border border-slate-200 p-4">
                         <p class="text-xs font-medium uppercase text-slate-500">Matakuliah Diajukan</p>
@@ -554,6 +570,10 @@
                         <p class="text-sm text-slate-400">Belum ada bukti. Tambahkan di Form 2 terlebih dahulu.</p>
                     @endforelse
                 </div>
+                @php $berkasLama = $pengajuanList->get($lengkapiMatakuliahId)?->lampiranLama->whereNotIn('label', \App\Models\LampiranLama::BUKAN_BUKTI); @endphp
+                @if ($berkasLama?->isNotEmpty())
+                    <p class="mt-1.5 text-xs text-slate-500">Sudah terlampir dari sistem lama: {{ $berkasLama->pluck('nama_file')->join(', ') }}. Bukti baru boleh ditambahkan, tetapi tidak wajib.</p>
+                @endif
                 @error('lengkapiBuktiIds') <p class="mt-1.5 text-sm text-rose-600">{{ $message }}</p> @enderror
             </div>
 

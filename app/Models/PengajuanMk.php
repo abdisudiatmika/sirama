@@ -41,6 +41,13 @@ class PengajuanMk extends Model
         return $this->belongsToMany(LampiranLama::class, 'pengajuan_lampiran_lama')->withTimestamps();
     }
 
+    /** Has evidence of either kind: registered here, or carried over from the legacy system. */
+    public function adaBukti(): bool
+    {
+        return $this->bukti->isNotEmpty()
+            || $this->lampiranLama->contains(fn (LampiranLama $l) => ! in_array($l->label, LampiranLama::BUKAN_BUKTI, true));
+    }
+
     public function selfAssessment(): HasMany
     {
         return $this->hasMany(SelfAssessment::class);

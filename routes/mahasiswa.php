@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Mahasiswa\LampiranLamaController;
 use App\Http\Controllers\Mahasiswa\TemplateFormulirController;
 use App\Livewire\Mahasiswa\Dashboard;
 use App\Livewire\Mahasiswa\TandaTangan;
@@ -19,5 +20,6 @@ Route::middleware(['auth', 'role:mahasiswa'])
 
             return response()->file($path, ['Cache-Control' => 'private, max-age=300']);
         })->name('ttd');
+        Route::get('/arsip-lama/file/{lampiran}', [LampiranLamaController::class, 'file'])->name('arsip-lama.file');
         Route::get('/pengajuan/template/{nomor}', TemplateFormulirController::class)->whereNumber('nomor')->name('template-formulir');
     });
