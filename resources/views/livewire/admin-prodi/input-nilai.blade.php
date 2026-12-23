@@ -59,7 +59,7 @@
                 <span class="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600 text-sm font-semibold text-white">2</span>
                 <h2 class="font-semibold text-slate-900">Unggah dan periksa</h2>
             </div>
-            <p class="mb-4 text-sm text-slate-500">Isi kolom Asesor 1–3 dengan nilai 0–100, serta kolom Kesenjangan dan Catatan tiap asesor. Sel kosong tidak mengubah isi yang sudah ada. Sistem memeriksa file dulu; isinya baru tersimpan setelah Anda klik Simpan.</p>
+            <p class="mb-4 text-sm text-slate-500">Isi kolom Asesor 1–3 dengan nilai 0–100, serta kolom Kesenjangan dan Catatan tiap asesor (Formal untuk Form 6, Informal untuk Form 7). Sel kosong tidak mengubah isi yang sudah ada. Sistem memeriksa file dulu; isinya baru tersimpan setelah Anda klik Simpan.</p>
 
             <form wire:submit="periksa" class="flex flex-wrap items-center gap-3">
                 <input type="file" wire:model="file" accept=".xlsx" class="block w-full min-w-0 flex-1 text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-slate-700 hover:file:bg-slate-200">

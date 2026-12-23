@@ -35,18 +35,22 @@ class NilaiAdminService
     /** Bulk template: NIM in B, course code in D, assessor scores in F–H, assessor names in I–K. */
     private const KOLOM_ASESOR_MASSAL = ['F' => 1, 'G' => 2, 'H' => 3];
 
-    /** Bulk template, right of the assessor names: completeness of the notes in L, then two note columns per assessor. */
+    /** Bulk template, right of the assessor names: completeness of the notes in L, then four note columns per assessor. */
     private const KOLOM_STATUS_CATATAN = 'L';
 
+    /** column => [assessor slot, jenis, field]; formal notes go to Form 6, informal ones to Form 7 */
     private const KOLOM_CATATAN_MASSAL = [
-        'M' => [1, 'catatan_kesenjangan'], 'N' => [1, 'catatan_reviewer'],
-        'O' => [2, 'catatan_kesenjangan'], 'P' => [2, 'catatan_reviewer'],
-        'Q' => [3, 'catatan_kesenjangan'], 'R' => [3, 'catatan_reviewer'],
+        'M' => [1, 'formal', 'catatan_kesenjangan'], 'N' => [1, 'formal', 'catatan_reviewer'],
+        'O' => [1, 'informal', 'catatan_kesenjangan'], 'P' => [1, 'informal', 'catatan_reviewer'],
+        'Q' => [2, 'formal', 'catatan_kesenjangan'], 'R' => [2, 'formal', 'catatan_reviewer'],
+        'S' => [2, 'informal', 'catatan_kesenjangan'], 'T' => [2, 'informal', 'catatan_reviewer'],
+        'U' => [3, 'formal', 'catatan_kesenjangan'], 'V' => [3, 'formal', 'catatan_reviewer'],
+        'W' => [3, 'informal', 'catatan_kesenjangan'], 'X' => [3, 'informal', 'catatan_reviewer'],
     ];
 
     private const JUDUL_CATATAN = ['catatan_kesenjangan' => 'Kesenjangan', 'catatan_reviewer' => 'Catatan'];
 
-    private const RELASI = ['user', 'skema', 'pengajuanMk.matakuliah', 'pengajuanMk.mkAsal', 'pengajuanMk.bukti', 'pengajuanMk.penilaian', 'penugasanAsesor.asesor.user'];
+    private const RELASI = ['user', 'skema', 'pengajuanMk.matakuliah', 'pengajuanMk.mkAsal', 'pengajuanMk.bukti', 'pengajuanMk.lampiranLama', 'pengajuanMk.penilaian', 'pendidikanTerakhir', 'penugasanAsesor.asesor.user'];
 
     public function __construct(private StatusBerkasService $statusBerkas) {}
 
@@ -186,15 +190,15 @@ class NilaiAdminService
 
         $sheet->setCellValue('A1', 'TEMPLATE NILAI ASESOR (MASSAL) — SIRAMA');
         $sheet->setCellValue('A2', $keterangan);
-        $sheet->setCellValue('A3', 'Isi nilai 0–100 (boleh dua desimal) pada kolom Asesor 1–3. Isi Kesenjangan dan Catatan sesuai asesornya; filter kolom Status Catatan untuk melihat yang masih kosong (sel kuning). Sel kosong tidak mengubah isi yang sudah ada. Jangan mengubah NIM dan Kode MK; baris boleh difilter, diurutkan, atau dihapus.');
+        $sheet->setCellValue('A3', 'Isi nilai 0–100 (boleh dua desimal) pada kolom Asesor 1–3. Isi Kesenjangan dan Catatan sesuai asesornya: Formal untuk Form 6, Informal untuk Form 7. Filter kolom Status Catatan untuk melihat yang masih kosong (sel kuning); sel abu-abu tidak diisi. Sel kosong tidak mengubah isi yang sudah ada. Jangan mengubah NIM dan Kode MK; baris boleh difilter, diurutkan, atau dihapus.');
         $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13);
         $sheet->getStyle('A3')->getFont()->setItalic(true)->getColor()->setRGB('64748B');
 
         $sheet->fromArray(['No', 'NIM', 'Nama Mahasiswa', 'Kode MK', 'Nama MK', 'Asesor 1', 'Asesor 2', 'Asesor 3', 'Nama Asesor 1', 'Nama Asesor 2', 'Nama Asesor 3', 'Status Catatan'], null, 'A5');
-        foreach (self::KOLOM_CATATAN_MASSAL as $kolom => [$urutan, $field]) {
-            $sheet->setCellValue("{$kolom}5", $this->judulCatatan($urutan, $field));
+        foreach (self::KOLOM_CATATAN_MASSAL as $kolom => $k) {
+            $sheet->setCellValue("{$kolom}5", $this->judulCatatan(...$k));
         }
-        $this->gayaKepala($sheet, 'A5:R5');
+        $this->gayaKepala($sheet, 'A5:X5');
 
         $r = 6;
         foreach ($mahasiswa as $m) {
@@ -215,11 +219,11 @@ class NilaiAdminService
         }
 
         $akhir = max(6, $r - 1);
-        $this->gayaTabel($sheet, "A5:R{$akhir}", "F6:H{$akhir}");
-        $sheet->getStyle("M6:R{$akhir}")->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
+        $this->gayaTabel($sheet, "A5:X{$akhir}", "F6:H{$akhir}");
+        $sheet->getStyle("M6:X{$akhir}")->getAlignment()->setWrapText(true)->setVertical(Alignment::VERTICAL_TOP);
         $sheet->getStyle("I6:K{$akhir}")->getFont()->getColor()->setRGB('64748B');
-        $this->lebarKolom($sheet, ['A' => 6, 'B' => 16, 'C' => 30, 'D' => 13, 'E' => 36, 'F' => 10, 'G' => 10, 'H' => 10, 'I' => 30, 'J' => 30, 'K' => 30, 'L' => 28] + array_fill_keys(array_keys(self::KOLOM_CATATAN_MASSAL), 34));
-        $sheet->setAutoFilter("A5:R{$akhir}");
+        $this->lebarKolom($sheet, ['A' => 6, 'B' => 16, 'C' => 30, 'D' => 13, 'E' => 36, 'F' => 10, 'G' => 10, 'H' => 10, 'I' => 30, 'J' => 30, 'K' => 30, 'L' => 34] + array_fill_keys(array_keys(self::KOLOM_CATATAN_MASSAL), 34));
+        $sheet->setAutoFilter("A5:X{$akhir}");
         $sheet->freezePane('F6');
 
         return $book;
@@ -228,13 +232,13 @@ class NilaiAdminService
     /**
      * Checks a filled bulk template without saving anything.
      *
-     * @return array{rencana: list<array{0: PengajuanMk, 1: int, 2: float, 3: Mahasiswa}>, catatan: list<array{0: PengajuanMk, 1: int, 2: string, 3: string, 4: Mahasiswa}>, galat: list<string>, ringkasan: array{nilai: int, berubah: int, catatan: int, mahasiswa: list<array{nim: string, nama: string, berubah: int, catatan: int}>}}
+     * @return array{rencana: list<array{0: PengajuanMk, 1: int, 2: float, 3: Mahasiswa}>, catatan: list<array{0: PengajuanMk, 1: int, 2: string, 3: string, 4: string, 5: Mahasiswa}>, galat: list<string>, ringkasan: array{nilai: int, berubah: int, catatan: int, mahasiswa: list<array{nim: string, nama: string, berubah: int, catatan: int}>}}
      */
     public function periksaMassal(int $prodiId, string $path): array
     {
         // A whole prodi is thousands of rows; the default limit is too small to read that back.
         @set_time_limit(300);
-        ini_set('memory_limit', '256M');
+        ini_set('memory_limit', '512M');
         $kosong = ['rencana' => [], 'catatan' => [], 'galat' => [], 'ringkasan' => ['nilai' => 0, 'berubah' => 0, 'catatan' => 0, 'mahasiswa' => []]];
 
         $sheet = $this->buka($path);
@@ -301,7 +305,7 @@ class NilaiAdminService
                 $perMahasiswa[$m->nim]['berubah']++;
             }
         }
-        foreach ($catatan as [, , , , $m]) {
+        foreach ($catatan as [, , , , , $m]) {
             $perMahasiswa[$m->nim] ??= ['nim' => $m->nim, 'nama' => $m->user->name, 'berubah' => 0, 'catatan' => 0];
             $perMahasiswa[$m->nim]['catatan']++;
         }
@@ -317,10 +321,10 @@ class NilaiAdminService
     /**
      * Saves a checked plan: only scores that differ are written, then every
      * affected student's file status is refreshed. Notes go onto the assessor's
-     * existing rows and never touch a score. Returns how many scores changed.
+     * row of that jenis and never change a score. Returns how many scores changed.
      *
      * @param  list<array{0: PengajuanMk, 1: int, 2: float, 3?: Mahasiswa}>  $rencana
-     * @param  list<array{0: PengajuanMk, 1: int, 2: string, 3: string, 4?: Mahasiswa}>  $catatan
+     * @param  list<array{0: PengajuanMk, 1: int, 2: string, 3: string, 4: string, 5?: Mahasiswa}>  $catatan
      */
     public function simpanRencana(array $rencana, int $userId, array $catatan = []): int
     {
@@ -337,8 +341,8 @@ class NilaiAdminService
                 $berubah++;
                 $mahasiswaIds[$p->mahasiswa_id] = true;
             }
-            foreach ($catatan as [$p, $asesorId, $field, $teks]) {
-                Penilaian::where('pengajuan_mk_id', $p->id)->where('asesor_id', $asesorId)->update([$field => $teks]);
+            foreach ($catatan as [$p, $asesorId, $jenis, $field, $teks]) {
+                $this->tulisCatatan($p, $asesorId, $jenis, $field, $teks);
             }
         });
 
@@ -379,53 +383,50 @@ class NilaiAdminService
     /** Collects the notes of one row that differ from what is stored; blank cells and lone dashes are skipped. */
     private function bacaCatatan(Worksheet $sheet, int $r, array $kolomCatatan, Mahasiswa $m, PengajuanMk $p, string $label, array $rencana, array &$catatan, array &$galat): void
     {
-        foreach ($kolomCatatan as $kolom => [$urutan, $field]) {
+        foreach ($kolomCatatan as $kolom => [$urutan, $jenis, $field]) {
             $teks = $this->rapikanCatatan((string) $sheet->getCell("{$kolom}{$r}")->getValue());
             $asesorId = $m->penugasanAsesor->firstWhere('urutan', $urutan)?->asesor_id;
-            if ($teks === '' || ($asesorId && $teks === $this->catatanAsesor($p, $asesorId, $field))) {
+            if ($teks === '' || ($asesorId && $teks === $this->catatanAsesor($p, $asesorId, $jenis, $field))) {
                 continue;
             }
-            $judul = $this->judulCatatan($urutan, $field);
-            if (! $asesorId) {
-                $galat[] = "{$label}: Asesor {$urutan} belum ditugaskan, kolom {$judul} tidak bisa disimpan.";
+            $judul = $this->judulCatatan($urutan, $jenis, $field);
+            $adaNilai = $asesorId && ($p->penilaian->contains('asesor_id', $asesorId)
+                || collect($rencana)->contains(fn ($x) => $x[0]->id === $p->id && $x[1] === $asesorId));
+            $masalah = match (true) {
+                ! $asesorId => "Asesor {$urutan} belum ditugaskan, kolom {$judul} tidak bisa disimpan.",
+                ! in_array($jenis, $this->jenisCatatan($p), true) => "MK ini tidak punya bukti {$jenis}, kosongkan kolom {$judul}.",
+                ! $adaNilai => "Asesor {$urutan} belum memberi nilai, isi nilainya dulu sebelum kolom {$judul}.",
+                default => null,
+            };
+            if ($masalah) {
+                $galat[] = "{$label}: {$masalah}";
 
                 continue;
             }
-            $adaNilai = $p->penilaian->contains('asesor_id', $asesorId)
-                || collect($rencana)->contains(fn ($x) => $x[0]->id === $p->id && $x[1] === $asesorId);
-            if (! $adaNilai) {
-                $galat[] = "{$label}: Asesor {$urutan} belum memberi nilai, isi nilainya dulu sebelum kolom {$judul}.";
-
-                continue;
-            }
-            $catatan[] = [$p, $asesorId, $field, $teks, $m];
+            $catatan[] = [$p, $asesorId, $jenis, $field, $teks, $m];
         }
     }
 
-    /** Writes the stored notes, marks what no assessor has filled yet, and sums that up for filtering. */
+    /** Writes the stored notes, marks the ones a form would print empty, and sums that up for filtering. */
     private function isiCatatan(Worksheet $sheet, int $r, Mahasiswa $m, PengajuanMk $p): void
     {
-        $kurang = [];
-        foreach (self::JUDUL_CATATAN as $field => $judul) {
-            if ($p->penilaian->every(fn ($x) => $this->rapikanCatatan((string) $x->{$field}) === '')) {
-                $kurang[$field] = $judul;
-            }
-        }
+        $jenisAda = $this->jenisCatatan($p);
+        $kurang = $this->catatanKurang($m, $p, $jenisAda);
         $sheet->setCellValue(self::KOLOM_STATUS_CATATAN.$r, match (true) {
             $p->penilaian->isEmpty() => 'Belum dinilai',
-            $kurang !== [] => implode(' & ', $kurang).' kosong',
+            $kurang !== [] => implode(', ', $kurang).' kosong',
             default => 'Lengkap',
         });
 
-        foreach (self::KOLOM_CATATAN_MASSAL as $kolom => [$urutan, $field]) {
+        foreach (self::KOLOM_CATATAN_MASSAL as $kolom => [$urutan, $jenis, $field]) {
             $asesorId = $m->penugasanAsesor->firstWhere('urutan', $urutan)?->asesor_id;
-            $teks = $asesorId ? $this->catatanAsesor($p, $asesorId, $field) : '';
+            $teks = $asesorId ? $this->catatanAsesor($p, $asesorId, $jenis, $field) : '';
             if ($teks !== '') {
                 $sheet->setCellValueExplicit("{$kolom}{$r}", $teks, DataType::TYPE_STRING);
             }
             $warna = match (true) {
-                ! $asesorId => 'E2E8F0',
-                isset($kurang[$field]) && $p->penilaian->contains('asesor_id', $asesorId) => 'FEF3C7',
+                ! $asesorId, ! in_array($jenis, $jenisAda, true) => 'E2E8F0',
+                isset($kurang["{$jenis}.{$field}"]) && $p->penilaian->contains('asesor_id', $asesorId) => 'FEF3C7',
                 default => null,
             };
             if ($warna) {
@@ -434,12 +435,50 @@ class NilaiAdminService
         }
     }
 
-    /** One assessor's note as Form 7 prints it: the informal row's, else the formal row's. */
-    private function catatanAsesor(PengajuanMk $p, int $asesorId, string $field): string
+    /** The routes a course can carry notes for: those with evidence and those already scored. */
+    private function jenisCatatan(PengajuanMk $p): array
     {
-        return $p->penilaian->where('asesor_id', $asesorId)->sortByDesc('jenis')
-            ->map(fn ($x) => $this->rapikanCatatan((string) $x->{$field}))
-            ->first(fn ($teks) => $teks !== '') ?? '';
+        return array_values(array_unique([...$this->jenisUntuk($p, $p->penilaian), ...$p->penilaian->pluck('jenis')]));
+    }
+
+    /**
+     * Notes no assessor has filled that leave a form empty. Form 6 prints the formal
+     * ones for a transcript; Form 7 the informal ones, falling back to the formal.
+     *
+     * @return array<string, string> "jenis.field" => label
+     */
+    private function catatanKurang(Mahasiswa $m, PengajuanMk $p, array $jenisAda): array
+    {
+        $kosong = fn (string $field, array $jenis) => $p->penilaian->whereIn('jenis', $jenis)
+            ->every(fn ($x) => $this->rapikanCatatan((string) $x->{$field}) === '');
+        $informal = in_array('informal', $jenisAda, true);
+        $formal = in_array('formal', $jenisAda, true) && (! $informal || $p->lewatTranskrip($m->lulusanSmaSmk()));
+
+        $kurang = [];
+        foreach (self::JUDUL_CATATAN as $field => $judul) {
+            if ($formal && $kosong($field, ['formal'])) {
+                $kurang["formal.{$field}"] = "{$judul} Formal";
+            }
+            if ($informal && $kosong($field, ['formal', 'informal'])) {
+                $kurang["informal.{$field}"] = "{$judul} Informal";
+            }
+        }
+
+        return $kurang;
+    }
+
+    /** Saves one note; a route the assessor has no row for yet copies their existing scores, so results stay the same. */
+    private function tulisCatatan(PengajuanMk $p, int $asesorId, string $jenis, string $field, string $teks): void
+    {
+        $baris = Penilaian::where('pengajuan_mk_id', $p->id)->where('asesor_id', $asesorId)->get()->keyBy('jenis');
+        $sasaran = $baris->get($jenis)
+            ?? $baris->first()->replicate()->fill(['jenis' => $jenis, 'catatan_kesenjangan' => null, 'catatan_reviewer' => null]);
+        $sasaran->fill([$field => $teks])->save();
+    }
+
+    private function catatanAsesor(PengajuanMk $p, int $asesorId, string $jenis, string $field): string
+    {
+        return $this->rapikanCatatan((string) $p->penilaian->where('asesor_id', $asesorId)->firstWhere('jenis', $jenis)?->{$field});
     }
 
     /** Trimmed text with plain line breaks; a lone "-" or "." counts as blank, as on the forms. */
@@ -450,9 +489,9 @@ class NilaiAdminService
         return preg_match('/^[\s\-–—.]*$/u', $teks) === 1 ? '' : $teks;
     }
 
-    private function judulCatatan(int $urutan, string $field): string
+    private function judulCatatan(int $urutan, string $jenis, string $field): string
     {
-        return self::JUDUL_CATATAN[$field]." Asesor {$urutan}";
+        return self::JUDUL_CATATAN[$field].' '.ucfirst($jenis)." Asesor {$urutan}";
     }
 
     private function alasanDitolak(Mahasiswa $m, string $kode): string

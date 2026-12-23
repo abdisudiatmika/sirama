@@ -202,20 +202,21 @@ class ImporNilaiAdminTest extends TestCase
         }
 
         $sheet = $service->templateMassal($service->mahasiswaMassal($prodiId), 'uji')->getActiveSheet();
-        $this->assertSame('Kesenjangan & Catatan kosong', $sheet->getCell('L6')->getValue());
+        $this->assertSame('Kesenjangan Informal, Catatan Informal kosong', $sheet->getCell('L6')->getValue());
         $this->assertSame('Belum dinilai', $sheet->getCell('L7')->getValue());
-        $this->assertSame('Kesenjangan Asesor 1', $sheet->getCell('M5')->getValue());
+        $this->assertSame('Kesenjangan Formal Asesor 1', $sheet->getCell('M5')->getValue());
+        $this->assertSame('Catatan Informal Asesor 3', $sheet->getCell('X5')->getValue());
 
-        $cek = $service->periksaMassal($prodiId, $this->fileMassal([0 => ['M' => 'Tidak ada kesenjangan', 'N' => ' Lanjut ']]));
+        $cek = $service->periksaMassal($prodiId, $this->fileMassal([0 => ['M' => 'Kesenjangan formal', 'O' => 'Kesenjangan informal', 'P' => ' Lanjut ']]));
         $this->assertSame([], $cek['galat']);
-        $this->assertSame([0, 2], [$cek['ringkasan']['berubah'], $cek['ringkasan']['catatan']]);
+        $this->assertSame([0, 3], [$cek['ringkasan']['berubah'], $cek['ringkasan']['catatan']]);
         $this->assertSame(0, $service->simpanRencana($cek['rencana'], $this->admin->id, $cek['catatan']));
 
         $baris = Penilaian::orderBy('jenis')->get();
         $this->assertEquals([70, 90], $baris->pluck('nilai')->all());
         $this->assertEquals([80, 80], $baris->pluck('nilai_akhir')->all());
-        $this->assertSame(['Tidak ada kesenjangan'], $baris->pluck('catatan_kesenjangan')->unique()->all());
-        $this->assertSame(['Lanjut'], $baris->pluck('catatan_reviewer')->unique()->all());
+        $this->assertSame(['Kesenjangan formal', 'Kesenjangan informal'], $baris->pluck('catatan_kesenjangan')->all());
+        $this->assertSame([null, 'Lanjut'], $baris->pluck('catatan_reviewer')->all());
 
         // Re-downloaded: marked complete, and uploading it again changes no notes.
         $this->assertSame('Lengkap', $service->templateMassal($service->mahasiswaMassal($prodiId), 'uji')->getActiveSheet()->getCell('L6')->getValue());
@@ -227,7 +228,7 @@ class ImporNilaiAdminTest extends TestCase
         $this->admin->prodiDikelola()->attach($this->mahasiswa->prodi_id);
         $p = PengajuanMk::first();
         Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $this->asesor[1]->id, 'jenis' => 'informal', 'nilai' => 80, 'nilai_akhir' => 80]);
-        $file = UploadedFile::fake()->createWithContent('nilai.xlsx', file_get_contents($this->fileMassal([0 => ['M' => 'Tidak ada kesenjangan']])));
+        $file = UploadedFile::fake()->createWithContent('nilai.xlsx', file_get_contents($this->fileMassal([0 => ['O' => 'Tidak ada kesenjangan']])));
 
         Livewire::actingAs($this->admin)->test(InputNilai::class)
             ->set('prodiId', $this->mahasiswa->prodi_id)
@@ -241,10 +242,31 @@ class ImporNilaiAdminTest extends TestCase
     public function test_catatan_untuk_asesor_yang_belum_menilai_ditolak(): void
     {
         $service = app(NilaiAdminService::class);
-        $cek = $service->periksaMassal($this->mahasiswa->prodi_id, $this->fileMassal([0 => ['F' => 80, 'M' => 'Tidak ada'], 1 => ['O' => 'Tidak ada']]));
+        $cek = $service->periksaMassal($this->mahasiswa->prodi_id, $this->fileMassal([0 => ['F' => 80, 'M' => 'Tidak ada', 'O' => 'Tidak ada'], 1 => ['S' => 'Tidak ada']]));
 
-        $this->assertCount(1, $cek['galat']);
-        $this->assertStringContainsString('Asesor 2 belum memberi nilai', $cek['galat'][0]);
+        $this->assertCount(2, $cek['galat']);
+        $this->assertStringContainsString('tidak punya bukti formal', $cek['galat'][0]);
+        $this->assertStringContainsString('Asesor 2 belum memberi nilai', $cek['galat'][1]);
+    }
+
+    public function test_catatan_formal_dan_informal_masuk_ke_form_masing_masing(): void
+    {
+        $service = app(NilaiAdminService::class);
+        $p = PengajuanMk::whereHas('matakuliah', fn ($q) => $q->where('kode', 'MKB001'))->first();
+        $this->pakaiTranskrip($p);
+        // Scored through the informal route only: the formal row is made from the same score.
+        Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $this->asesor[1]->id, 'jenis' => 'informal', 'nilai' => 80, 'nilai_akhir' => 80]);
+
+        $cek = $service->periksaMassal($this->mahasiswa->prodi_id, $this->fileMassal([0 => ['M' => 'Beda SKS', 'N' => 'Transkrip sesuai', 'O' => 'Kurang praktik', 'P' => 'Pengalaman cukup']]));
+        $this->assertSame([], $cek['galat']);
+        $service->simpanRencana($cek['rencana'], $this->admin->id, $cek['catatan']);
+
+        $this->assertSame(2, Penilaian::count());
+        $this->assertSame(80.0, app(PenilaianService::class)->rataRataAsesmen($p->fresh())['rata_rata']);
+        $form6 = $this->barisForm($this->xmlForm(6), 'Akuntansi Biaya');
+        $form7 = $this->barisForm($this->xmlForm(7), 'Akuntansi Biaya');
+        $this->assertStringContainsString('Beda SKS|Lulus|Transkrip sesuai', $form6);
+        $this->assertStringContainsString('Kurang praktik|Lulus|Pengalaman cukup', $form7);
     }
 
     public function test_impor_massal_menolak_nim_dan_kode_asing(): void
