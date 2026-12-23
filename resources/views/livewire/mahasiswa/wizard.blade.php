@@ -276,13 +276,13 @@
                                     <input
                                         type="checkbox"
                                         @checked($pengajuan)
-                                        @disabled($readOnly)
+                                        @disabled($readOnly || $pengajuan?->sudahDinilai())
                                         wire:click="toggleMatakuliah({{ $mk->id }})"
                                         class="mt-0.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-600"
                                     >
                                     <div>
                                         <p class="text-sm font-medium text-slate-900">{{ $mk->kode }} — {{ $mk->nama }}</p>
-                                        <p class="text-xs text-slate-500">{{ $mk->sks }} SKS · {{ $mk->cpmk->count() }} CPMK</p>
+                                        <p class="text-xs text-slate-500">{{ $mk->sks }} SKS · {{ $mk->cpmk->count() }} CPMK @if ($pengajuan?->sudahDinilai()) · Sudah dinilai, tidak bisa dihapus @endif</p>
                                     </div>
                                 </label>
 

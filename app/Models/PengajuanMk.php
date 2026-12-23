@@ -48,6 +48,12 @@ class PengajuanMk extends Model
             || $this->lampiranLama->contains(fn (LampiranLama $l) => ! in_array($l->label, LampiranLama::BUKAN_BUKTI, true));
     }
 
+    /** An assessor has scored this course; deleting it would delete those scores too. */
+    public function sudahDinilai(): bool
+    {
+        return $this->penilaian->contains(fn (Penilaian $n) => $n->nilai !== null);
+    }
+
     public function selfAssessment(): HasMany
     {
         return $this->hasMany(SelfAssessment::class);

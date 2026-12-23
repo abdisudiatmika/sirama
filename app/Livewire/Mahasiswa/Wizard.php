@@ -376,6 +376,12 @@ class Wizard extends Component
         $existing = PengajuanMk::where('mahasiswa_id', $mhs->id)->where('matakuliah_id', $matakuliahId)->first();
 
         if ($existing) {
+            if ($existing->sudahDinilai()) {
+                session()->flash('error', 'Matakuliah ini sudah dinilai asesor, jadi tidak bisa dihapus dari pengajuan. Hubungi admin prodi bila perlu diubah.');
+
+                return;
+            }
+
             $existing->delete();
 
             return;
@@ -715,7 +721,7 @@ class Wizard extends Component
         $buktiList = Bukti::where('mahasiswa_id', $this->mahasiswaId)->orderByDesc('created_at')->get();
 
         $pengajuanList = PengajuanMk::where($this->pengajuanSaya())
-            ->with(['matakuliah', 'bukti', 'lampiranLama', 'selfAssessment.cpmk', 'mkAsal'])
+            ->with(['matakuliah', 'bukti', 'lampiranLama', 'selfAssessment.cpmk', 'mkAsal', 'penilaian'])
             ->get()
             ->keyBy('matakuliah_id');
 

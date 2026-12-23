@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Livewire\Mahasiswa\Wizard;
+use App\Models\Asesor;
 use App\Models\Cpmk;
 use App\Models\Mahasiswa;
 use App\Models\Matakuliah;
 use App\Models\PengajuanMk;
+use App\Models\Penilaian;
 use App\Models\Prodi;
 use App\Models\SelfAssessment;
 use App\Models\Skema;
@@ -82,6 +84,16 @@ class WizardMkWajibTest extends TestCase
         $uji->call('lanjutKeForm4')->assertSet('step', 4);
         $uji->set('step', 6)->assertSee('Akuntansi Biaya')->call('lanjutKeRingkasan')->assertSet('step', 7);
         $this->assertSame(2, $p->lampiranLama()->count());
+
+        // A scored course cannot be dropped, as its scores would go with it; an unscored one can.
+        $asesor = Asesor::create(['user_id' => User::factory()->create()->id, 'is_aktif' => true]);
+        $nilai = Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $asesor->id, 'jenis' => 'formal', 'nilai' => 85, 'nilai_akhir' => 85]);
+        $uji->set('step', 3)->assertSee('Sudah dinilai, tidak bisa dihapus')->call('toggleMatakuliah', $mk->id);
+        $this->assertModelExists($p);
+        $this->assertModelExists($nilai);
+        $nilai->delete();
+        $uji->call('toggleMatakuliah', $mk->id);
+        $this->assertModelMissing($p);
 
         // The files are personal: another student is refused.
         Role::findOrCreate('mahasiswa');
