@@ -339,7 +339,7 @@ class ImporNilaiAdminTest extends TestCase
         // Auditing: transcript but SK says no -> not recognised.
         $pAudit->mkAsal()->create(['kode_asal' => 'AU1', 'nama_mk_asal' => 'Audit I', 'sks_asal' => 3, 'nilai_huruf_asal' => 'A', 'cpmk_asal' => '-']);
         $this->pakaiTranskrip($pAudit);
-        // Perpajakan: SK yes, prior-course data entered, but no transcript ticked -> not recognised.
+        // Perpajakan: SK yes, prior-course data entered, but no transcript ticked -> empty row.
         $pengajuan[$pajak->id]->mkAsal()->create(['kode_asal' => 'PJ1', 'nama_mk_asal' => 'Pajak I', 'sks_asal' => 3, 'nilai_huruf_asal' => 'A', 'cpmk_asal' => '-']);
         foreach ([$biaya->id => 'Direkognisi', $pajak->id => 'Direkognisi', $tambah->id => 'Tidak Direkognisi'] as $mk => $status) {
             HasilPleno::create(['mahasiswa_id' => $this->mahasiswa->id, 'matakuliah_id' => $mk, 'status' => $status, 'nilai_huruf' => 'A']);
@@ -356,8 +356,8 @@ class ImporNilaiAdminTest extends TestCase
         $cari = fn ($nama) => $teks(collect($baris[0])->first(fn ($tr) => str_contains($tr, '>'.$nama.'<')));
 
         $this->assertMatchesRegularExpression('/Akuntansi Biaya\|3\|2\|B\|Direkognisi\|/', $cari('Akuntansi Biaya'));
-        // Transfer SKS only for a course recognised from a transcript.
-        $this->assertMatchesRegularExpression('/Perpajakan\|\|\|\|Tidak Direkognisi\|$/', $cari('Perpajakan'));
+        // Recognised from other evidence than a transcript: the row stays empty on this form.
+        $this->assertMatchesRegularExpression('/Perpajakan\|\|\|\|\|$/', $cari('Perpajakan'));
         $this->assertMatchesRegularExpression('/Auditing\|\|\|\|Tidak Direkognisi\|/', $cari('Auditing'));
         $this->assertMatchesRegularExpression('/Jumlah SKS\|3\|2\|SKS diakui: 3 SKS/', $this->barisForm($xml, 'Jumlah SKS'));
     }

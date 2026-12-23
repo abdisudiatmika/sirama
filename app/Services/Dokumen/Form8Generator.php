@@ -17,8 +17,8 @@ use PhpOffice\PhpWord\Style\Table;
  * the status matches the recap page. A course counts as recognised here only
  * when the pleno recognised it and it rests on a transcript the student ticked
  * as evidence; its row then shows the PNB SKS (transfer), the transcript's SKS
- * (perolehan) and grade. Every other row leaves those columns empty, and MK
- * wajib rows are empty throughout.
+ * (perolehan) and grade. A course without a transcript (recognised from other
+ * evidence, not submitted, or MK wajib) is empty throughout.
  */
 class Form8Generator extends FormulirWord
 {
@@ -119,10 +119,11 @@ class Form8Generator extends FormulirWord
             // Recognised only when the pleno/SK recognises it AND the student ticked a transcript
             // (not a high-school one) and entered its SKS and grade; those are printed here.
             $diakui = $r->status === 'Direkognisi' && $transkrip !== null;
-            // A course that must be taken in class (MK wajib) stays empty across the row.
+            // This form is only about transcripts: a course without one (recognised from other
+            // evidence, not submitted, or MK wajib) stays empty across the row.
             $status = match (true) {
                 $diakui => 'Direkognisi',
-                ! $r->direkognisi => '',
+                ! $this->lewatTranskrip($r, $lulusanSmaSmk) => '',
                 $r->status === null && $r->pengajuan !== null => '',
                 default => 'Tidak Direkognisi',
             };
@@ -159,6 +160,12 @@ class Form8Generator extends FormulirWord
         return $p?->jenjangTerakhir();
     }
 
+    /** Submitted with a college transcript ticked as evidence, for a course the scheme can recognise. */
+    private function lewatTranskrip(object $r, bool $lulusanSmaSmk): bool
+    {
+        return $r->direkognisi && ! $lulusanSmaSmk && (bool) $r->pengajuan?->pakaiTranskrip();
+    }
+
     /**
      * The student's transcript entry for this course (SKS and grade both filled), if any.
      * Only those two are printed here, so an entry whose course name is still "-" counts
@@ -166,7 +173,7 @@ class Form8Generator extends FormulirWord
      */
     private function transkrip(object $r, bool $lulusanSmaSmk): ?MkAsal
     {
-        if ($lulusanSmaSmk || ! $r->pengajuan?->pakaiTranskrip()) {
+        if (! $this->lewatTranskrip($r, $lulusanSmaSmk)) {
             return null;
         }
 
@@ -178,14 +185,13 @@ class Form8Generator extends FormulirWord
 
     private function keterangan(object $r, ?MkAsal $transkrip, bool $lulusanSmaSmk): string
     {
-        // Not submitted, or a course that must be taken in class: nothing to explain.
-        if (! $r->pengajuan || ! $r->direkognisi) {
+        // No transcript behind this course: the whole row stays empty.
+        if (! $this->lewatTranskrip($r, $lulusanSmaSmk)) {
             return '';
         }
 
         if ($r->status === 'Direkognisi' && ! $transkrip) {
-            // Only worth a note when a transcript was ticked but its SKS/grade were never entered.
-            return ! $lulusanSmaSmk && $r->pengajuan->pakaiTranskrip() ? 'SKS & nilai transkrip belum diisi' : '';
+            return 'SKS & nilai transkrip belum diisi';
         }
 
         if ($r->status || $r->rata_rata === null) {
