@@ -177,7 +177,6 @@ class NilaiAdminService
             ->when($angkatan, fn ($q) => $q->where('tahun_masuk', $angkatan))
             ->when($status, fn ($q) => $q->where('status_berkas', $status))
             ->whereHas('pengajuanMk')
-            ->with(self::RELASI)
             ->orderBy('nim')
             ->get();
     }
@@ -201,7 +200,7 @@ class NilaiAdminService
         $this->gayaKepala($sheet, 'A5:X5');
 
         $r = 6;
-        foreach ($mahasiswa as $m) {
+        foreach ($this->bertahap($mahasiswa) as $m) {
             $nama = collect([1, 2, 3])->map(fn ($u) => $m->penugasanAsesor->firstWhere('urutan', $u)?->asesor->user->name ?? '(belum ditugaskan)');
             foreach ($this->urutkan($m->pengajuanDirekognisi()) as $p) {
                 $sheet->setCellValue("A{$r}", $r - 5);
@@ -257,47 +256,51 @@ class NilaiAdminService
             ARRAY_FILTER_USE_BOTH,
         );
 
-        $nimDiFile = [];
-        for ($r = $mulai; $r <= $sheet->getHighestRow(); $r++) {
-            $nim = trim((string) $sheet->getCell("B{$r}")->getValue());
-            if ($nim !== '') {
-                $nimDiFile[$nim] = true;
-            }
-        }
-        $mahasiswa = Mahasiswa::where('prodi_id', $prodiId)->whereIn('nim', array_keys($nimDiFile))->with(self::RELASI)->get()->keyBy('nim');
-
-        $galat = [];
-        $rencana = [];
-        $catatan = [];
+        $barisPerNim = [];
         for ($r = $mulai; $r <= $sheet->getHighestRow(); $r++) {
             $nim = trim((string) $sheet->getCell("B{$r}")->getValue());
             $kode = trim((string) $sheet->getCell("D{$r}")->getValue());
-            if ($nim === '' && $kode === '') {
-                continue;
+            if ($nim !== '' || $kode !== '') {
+                $barisPerNim[$nim][$r] = $kode;
             }
-            $m = $mahasiswa->get($nim);
-            if (! $m) {
-                $galat[] = "Baris {$r}: NIM {$nim} tidak ditemukan di prodi ini.";
-
-                continue;
-            }
-            $p = $m->pengajuanDirekognisi()->first(fn ($x) => $x->matakuliah->kode === $kode);
-            if (! $p) {
-                $galat[] = "Baris {$r}: kode MK {$kode} ".$this->alasanDitolak($m, $kode)." ({$m->user->name}).";
-
-                continue;
-            }
-            $label = "Baris {$r} ({$nim}, {$kode})";
-            $this->bacaBaris($sheet, $r, self::KOLOM_ASESOR_MASSAL, $m, $p, $label, $rencana, $galat);
-            $this->bacaCatatan($sheet, $r, $kolomCatatan, $m, $p, $label, $rencana, $catatan, $galat);
         }
+        $mahasiswa = Mahasiswa::where('prodi_id', $prodiId)->whereIn('nim', array_map('strval', array_keys($barisPerNim)))->orderBy('nim')->get();
+
+        $galatPerBaris = [];
+        foreach (array_diff_key($barisPerNim, $mahasiswa->keyBy('nim')->all()) as $nim => $baris) {
+            foreach (array_keys($baris) as $r) {
+                $galatPerBaris[$r] = ["Baris {$r}: NIM {$nim} tidak ditemukan di prodi ini."];
+            }
+        }
+
+        $rencana = [];
+        $catatan = [];
+        $terbaca = 0;
+        foreach ($this->bertahap($mahasiswa) as $m) {
+            $rencanaMhs = [];
+            foreach ($barisPerNim[$m->nim] as $r => $kode) {
+                $kode = (string) $kode;
+                $galatPerBaris[$r] = [];
+                $p = $m->pengajuanDirekognisi()->first(fn ($x) => $x->matakuliah->kode === $kode);
+                if (! $p) {
+                    $galatPerBaris[$r][] = "Baris {$r}: kode MK {$kode} ".$this->alasanDitolak($m, $kode)." ({$m->user->name}).";
+
+                    continue;
+                }
+                $label = "Baris {$r} ({$m->nim}, {$kode})";
+                $this->bacaBaris($sheet, $r, self::KOLOM_ASESOR_MASSAL, $m, $p, $label, $rencanaMhs, $galatPerBaris[$r]);
+                $this->bacaCatatan($sheet, $r, $kolomCatatan, $m, $p, $label, $rencanaMhs, $catatan, $galatPerBaris[$r]);
+            }
+            $terbaca += count($rencanaMhs);
+            // The template arrives prefilled, so a cell still equal to the stored final score was not edited. Leaving it
+            // out keeps a notes-only upload from overwriting separate formal/informal scores with their average.
+            array_push($rencana, ...array_filter($rencanaMhs, fn ($x) => ! $this->samaDenganNilaiAkhir($x[0], $x[1], $x[2])));
+        }
+        ksort($galatPerBaris);
+        $galat = array_merge(...array_values($galatPerBaris));
 
         $perMahasiswa = [];
         $berubah = 0;
-        $terbaca = count($rencana);
-        // The template arrives prefilled, so a cell still equal to the stored final score was not edited. Leaving it
-        // out keeps a notes-only upload from overwriting separate formal/informal scores with their average.
-        $rencana = array_values(array_filter($rencana, fn ($x) => ! $this->samaDenganNilaiAkhir($x[0], $x[1], $x[2])));
         foreach ($rencana as [$p, $asesorId, $nilai, $m]) {
             if ($this->perluDitulis($p, $asesorId, $nilai)) {
                 $berubah++;
@@ -550,6 +553,22 @@ class NilaiAdminService
         return $nilai === null ? null : (float) $nilai;
     }
 
+    /**
+     * Walks the students with their relations loaded ten at a time and let go again,
+     * as a whole scheme at once exceeds the memory the hosting account allows.
+     *
+     * @return \Generator<int, Mahasiswa>
+     */
+    private function bertahap(Collection $mahasiswa): \Generator
+    {
+        foreach ($mahasiswa->chunk(10) as $kelompok) {
+            $kelompok = Mahasiswa::whereKey($kelompok->modelKeys())->with(self::RELASI)->orderBy('nim')->get();
+            foreach ($kelompok as $m) {
+                yield $m;
+            }
+        }
+    }
+
     /** Official catalog order (imported courses have no semester; ids follow the catalog). */
     private function urutkan(Collection $pengajuan): Collection
     {
@@ -563,7 +582,8 @@ class NilaiAdminService
     private function buka(string $path): Worksheet|string
     {
         try {
-            return IOFactory::load($path)->getSheet(0);
+            // Values only: skipping cell styles halves the memory a bulk file needs.
+            return IOFactory::createReader('Xlsx')->setReadDataOnly(true)->load($path)->getSheet(0);
         } catch (\Throwable) {
             return 'File tidak bisa dibaca. Gunakan template Excel (.xlsx) yang diunduh dari sistem.';
         }
