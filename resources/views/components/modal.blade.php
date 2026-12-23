@@ -1,4 +1,4 @@
-@props(['show' => false, 'title' => '', 'maxWidth' => 'lg'])
+@props(['show' => false, 'title' => '', 'maxWidth' => 'lg', 'kunciLatar' => false])
 
 @php
     $widths = [
@@ -12,7 +12,7 @@
 
 @if ($show)
     <div class="fixed inset-0 z-50 overflow-y-auto">
-        <div class="fixed inset-0 bg-slate-950/50 transition-opacity" wire:click="{{ $attributes->get('onclose', 'closeModal') }}"></div>
+        <div class="fixed inset-0 bg-slate-950/50 transition-opacity" @unless ($kunciLatar) wire:click="{{ $attributes->get('onclose', 'closeModal') }}" @endunless></div>
 
         <div class="flex min-h-full items-center justify-center p-4">
             <div class="relative w-full {{ $widths[$maxWidth] }} rounded-2xl bg-white p-6 shadow-xl">

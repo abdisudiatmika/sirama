@@ -86,6 +86,14 @@ class WizardMkWajibTest extends TestCase
         $uji->set('step', 6)->assertSee('Akuntansi Biaya')->call('lanjutKeRingkasan')->assertSet('step', 7);
         $this->assertSame(2, $p->lampiranLama()->count());
 
+        // Saving an origin course always answers inside the dialog.
+        $uji->call('bukaMkAsal', $p->id)->set('mkAsalKode', '-')->set('mkAsalNama', '-')->set('mkAsalSks', 3)->set('mkAsalNilai', 'B')
+            ->call('tambahMkAsalRow')->assertSee('Kolom CPMK asal')
+            ->set('mkAsalCpmk', '-')->call('tambahMkAsalRow')->assertSee('kode dan nama MK asal masih');
+        $uji->call('editMkAsalRow', $p->mkAsal()->sole()->id)->assertSet('mkAsalPesan', '')->set('mkAsalKode', 'AK101')->set('mkAsalNama', 'Akuntansi Dasar')
+            ->call('tambahMkAsalRow')->assertSee('Tersimpan: AK101 — Akuntansi Dasar.');
+        $this->assertSame('AK101', $p->mkAsal()->sole()->kode_asal);
+
         // A scored course cannot be dropped, as its scores would go with it; an unscored one can.
         $asesor = Asesor::create(['user_id' => User::factory()->create()->id, 'is_aktif' => true]);
         $nilai = Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $asesor->id, 'jenis' => 'formal', 'nilai' => 85, 'nilai_akhir' => 85]);

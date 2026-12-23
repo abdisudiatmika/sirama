@@ -130,6 +130,9 @@ class Wizard extends Component
 
     public string $mkAsalNilai = '';
 
+    /** Result of the last save, shown inside the dialog. */
+    public string $mkAsalPesan = '';
+
     public ?int $editingMkAsalId = null;
 
     public array $jenisBuktiOptions = [
@@ -600,7 +603,12 @@ class Wizard extends Component
             'mkAsalSks' => ['required', 'integer', 'min:1', 'max:24'],
             'mkAsalNilai' => ['required', Rule::in(array_column(config('rpl.konversi_huruf'), 'huruf'))],
             'mkAsalCpmk' => ['required', 'string'],
-        ], [], [
+        ], [
+            'required' => 'Kolom :attribute wajib diisi.',
+        ], [
+            'mkAsalKode' => 'kode MK asal',
+            'mkAsalNama' => 'nama MK asal',
+            'mkAsalCpmk' => 'CPMK asal (isi "-" bila tidak ada)',
             'mkAsalSks' => 'SKS asal',
             'mkAsalNilai' => 'nilai huruf asal',
         ]);
@@ -621,11 +629,15 @@ class Wizard extends Component
         }
 
         $this->resetMkAsalForm();
+        $this->mkAsalPesan = (new MkAsal($isi))->berisi()
+            ? "Tersimpan: {$isi['kode_asal']} — {$isi['nama_mk_asal']}."
+            : 'Tersimpan, tetapi kode dan nama MK asal masih "-". Klik Ubah dan isi sesuai transkrip agar muncul di Form 6.';
     }
 
     public function editMkAsalRow(int $id): void
     {
         $row = $this->mkAsalMilikSendiri()->findOrFail($id);
+        $this->resetMkAsalForm();
         $this->editingMkAsalId = $row->id;
         $this->mkAsalKode = $row->kode_asal;
         $this->mkAsalNama = $row->nama_mk_asal;
@@ -659,7 +671,7 @@ class Wizard extends Component
 
     private function resetMkAsalForm(): void
     {
-        $this->reset(['editingMkAsalId', 'mkAsalKode', 'mkAsalNama', 'mkAsalSks', 'mkAsalNilai', 'mkAsalCpmk']);
+        $this->reset(['editingMkAsalId', 'mkAsalKode', 'mkAsalNama', 'mkAsalSks', 'mkAsalNilai', 'mkAsalCpmk', 'mkAsalPesan']);
         $this->resetErrorBag();
     }
 

@@ -662,7 +662,7 @@
     </x-modal>
 
     {{-- ============ MODAL: MK ASAL ============ --}}
-    <x-modal :show="$showMkAsalModal" title="Data Matakuliah Asal" max-width="2xl" onclose="closeMkAsalModal">
+    <x-modal :show="$showMkAsalModal" title="Data Matakuliah Asal" max-width="2xl" :kunci-latar="true" onclose="closeMkAsalModal">
         <div class="space-y-4">
             <form wire:submit="tambahMkAsalRow" class="space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -697,11 +697,14 @@
                 @error('mkAsalSks') <p class="text-sm text-rose-600">{{ $message }}</p> @enderror
                 @error('mkAsalNilai') <p class="text-sm text-rose-600">{{ $message }}</p> @enderror
                 @error('mkAsalCpmk') <p class="text-sm text-rose-600">{{ $message }}</p> @enderror
+                @if ($mkAsalPesan)
+                    <p class="text-sm font-medium text-emerald-600">{{ $mkAsalPesan }}</p>
+                @endif
                 <div class="flex justify-end gap-2">
                     @if ($editingMkAsalId)
                         <button type="button" wire:click="batalEditMkAsal" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100">Batal</button>
                     @endif
-                    <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">{{ $editingMkAsalId ? 'Simpan' : 'Tambah Baris' }}</button>
+                    <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500"><span wire:loading.remove wire:target="tambahMkAsalRow">{{ $editingMkAsalId ? 'Simpan' : 'Tambah Baris' }}</span><span wire:loading wire:target="tambahMkAsalRow">Menyimpan…</span></button>
                 </div>
             </form>
 
