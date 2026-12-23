@@ -65,12 +65,21 @@ class JenjangPendidikanTest extends TestCase
         foreach (['-', '0', ' - ', ''] as $kosong) {
             $this->mhs->pendidikanTerakhir()->update(['nama_pt' => $kosong]);
             $this->assertSame('SMA/SMK SMAN 1 Tabanan', $label());
-            $this->assertTrue($this->mhs->fresh()->lulusanSmaSmk());
+            $this->assertTrue($this->mhs->fresh()->tanpaTranskripKuliah());
         }
 
         // A school name that is only the level isn't printed twice.
         $this->mhs->pendidikanTerakhir()->update(['nama_sekolah' => 'SMA/SMK']);
         $this->assertSame('SMA/SMK', $label());
+    }
+
+    public function test_lulusan_sma_dan_d1_tidak_memakai_transkrip(): void
+    {
+        $this->pendidikan();
+        foreach (['SMA/SMK' => true, 'D1' => true, 'D2' => false, 'D3' => false, 'S1' => false] as $jenjang => $tanpa) {
+            $this->mhs->pendidikanTerakhir()->update(['jenjang' => $jenjang]);
+            $this->assertSame($tanpa, $this->mhs->fresh()->tanpaTranskripKuliah(), $jenjang);
+        }
     }
 
     public function test_jenjang_dipakai_di_formulir(): void

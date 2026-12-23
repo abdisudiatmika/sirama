@@ -88,23 +88,23 @@ class PengajuanMk extends Model
 
     /**
      * Whether this course is a formal transfer (Forms 6 and 8): a college transcript is
-     * ticked as its evidence. A high-school graduate has no such transcript.
+     * ticked as its evidence. SMA/SMK and D1 graduates have none that counts.
      */
-    public function lewatTranskrip(bool $lulusanSmaSmk): bool
+    public function lewatTranskrip(bool $tanpaTranskripKuliah): bool
     {
-        return ! $lulusanSmaSmk && $this->pakaiTranskrip();
+        return ! $tanpaTranskripKuliah && $this->pakaiTranskrip();
     }
 
     /**
      * The prior courses that count as a transcript credit transfer (Forms 6 and 8,
      * SIAKAD): only when the transcript was ticked as evidence, the student is not
-     * a high-school graduate, and the entry names a real course.
+     * an SMA/SMK or D1 graduate, and the entry names a real course.
      *
      * @return Collection<int, MkAsal>
      */
-    public function mkAsalTranskrip(bool $lulusanSmaSmk): Collection
+    public function mkAsalTranskrip(bool $tanpaTranskripKuliah): Collection
     {
-        if ($lulusanSmaSmk || ! $this->pakaiTranskrip()) {
+        if ($tanpaTranskripKuliah || ! $this->pakaiTranskrip()) {
             return collect();
         }
 

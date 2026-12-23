@@ -128,10 +128,13 @@ class Mahasiswa extends Model
         return $ids === null ? $this->pengajuanMk : $this->pengajuanMk->filter(fn ($p) => $ids->contains($p->matakuliah_id))->values();
     }
 
-    /** True when Form 1 (or the admin) puts the last education at SMA/SMK: no college transcript to transfer. */
-    public function lulusanSmaSmk(): bool
+    /**
+     * True when the last education (Form 1, or set by the admin) is SMA/SMK or D1. The prodi doesn't
+     * transfer credits from those, so Forms 6 and 8 stay empty even with a transcript attached.
+     */
+    public function tanpaTranskripKuliah(): bool
     {
-        return $this->pendidikanTerakhir?->jenjangTerakhir() === 'SMA/SMK';
+        return in_array($this->pendidikanTerakhir?->jenjangTerakhir(), PendidikanTerakhir::TANPA_TRANSFER, true);
     }
 
     public function mkDirekognisi(int $matakuliahId): bool

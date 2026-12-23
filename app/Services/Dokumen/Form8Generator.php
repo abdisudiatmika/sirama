@@ -70,13 +70,13 @@ class Form8Generator extends FormulirWord
             fn ($a, $b) => $a->matakuliah->id <=> $b->matakuliah->id,
         ])->values();
 
-        $this->tabel($section, $baris, $mahasiswa->lulusanSmaSmk());
+        $this->tabel($section, $baris, $mahasiswa->tanpaTranskripKuliah());
 
         $section->addText('* Status diisi dari hasil rapat pleno program studi.', ['italic' => true, 'size' => 9], ['spaceBefore' => 120]);
         $this->blokKoordinator($section, $mahasiswa, 5200);
     }
 
-    private function tabel(Section $section, $baris, bool $lulusanSmaSmk): void
+    private function tabel(Section $section, $baris, bool $tanpaTranskripKuliah): void
     {
         $k = self::KOLOM;
         $abu = ['bgColor' => 'D9D9D9', 'valign' => 'center'];
@@ -116,7 +116,7 @@ class Form8Generator extends FormulirWord
 
         foreach ($baris as $i => $r) {
             $mk = $r->matakuliah;
-            $lewatTranskrip = $this->lewatTranskrip($r, $lulusanSmaSmk);
+            $lewatTranskrip = $this->lewatTranskrip($r, $tanpaTranskripKuliah);
             [$sksAsal, $hurufAsal] = $lewatTranskrip ? $this->isianTranskrip($r->pengajuan) : [null, null];
             // Recognised only when the pleno/SK recognises it AND the student ticked a transcript
             // (not a high-school one); that transcript's SKS and grade are printed here.
@@ -163,9 +163,9 @@ class Form8Generator extends FormulirWord
     }
 
     /** Submitted with a college transcript ticked as evidence, for a course the scheme can recognise. */
-    private function lewatTranskrip(object $r, bool $lulusanSmaSmk): bool
+    private function lewatTranskrip(object $r, bool $tanpaTranskripKuliah): bool
     {
-        return $r->direkognisi && (bool) $r->pengajuan?->lewatTranskrip($lulusanSmaSmk);
+        return $r->direkognisi && (bool) $r->pengajuan?->lewatTranskrip($tanpaTranskripKuliah);
     }
 
     /**

@@ -63,7 +63,7 @@ class LengkapiTranskripLegacy extends Command
 
         foreach ($mahasiswa->pengajuanMk as $p) {
             $lama = $pilihan->get($p->matakuliah->kode);
-            if (! $lama || ! $p->lewatTranskrip($mahasiswa->lulusanSmaSmk())
+            if (! $lama || ! $p->lewatTranskrip($mahasiswa->tanpaTranskripKuliah())
                 || $p->mkAsal->contains(fn (MkAsal $a) => filled($a->sks_asal) && filled($a->nilai_huruf_asal))) {
                 continue;
             }

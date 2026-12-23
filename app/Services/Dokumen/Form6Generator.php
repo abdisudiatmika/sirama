@@ -79,8 +79,8 @@ class Form6Generator extends FormulirTransferSks
             // Only a transcript the student ticked as evidence (and not a high-school one) is a
             // formal transfer; any other course keeps the applicant and assessor columns empty.
             // With one ticked the result prints even if the prior course was never typed in.
-            $transkrip = $p->mkAsalTranskrip($this->lulusanSmaSmk);
-            $berlaku = $p->lewatTranskrip($this->lulusanSmaSmk);
+            $transkrip = $p->mkAsalTranskrip($this->tanpaTranskripKuliah);
+            $berlaku = $p->lewatTranskrip($this->tanpaTranskripKuliah);
             $hasil = $berlaku ? $this->hasil($p->penilaian, (int) $p->matakuliah->skor_minimum) : null;
             // One row per prior course so its code, name and CP line up; the target-side
             // columns are merged down across them.

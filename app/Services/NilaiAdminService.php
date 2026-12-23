@@ -455,7 +455,7 @@ class NilaiAdminService
         $kosong = fn (string $field, array $jenis) => $p->penilaian->whereIn('jenis', $jenis)
             ->every(fn ($x) => $this->rapikanCatatan((string) $x->{$field}) === '');
         $informal = in_array('informal', $jenisAda, true);
-        $formal = in_array('formal', $jenisAda, true) && (! $informal || $p->lewatTranskrip($m->lulusanSmaSmk()));
+        $formal = in_array('formal', $jenisAda, true) && (! $informal || $p->lewatTranskrip($m->tanpaTranskripKuliah()));
 
         $kurang = [];
         foreach (self::JUDUL_CATATAN as $field => $judul) {

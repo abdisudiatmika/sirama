@@ -702,6 +702,10 @@ class Wizard extends Component
 
     public function pengajuanBerbuktiFormal(): Collection
     {
+        if ($this->mhs()->tanpaTranskripKuliah()) {
+            return collect();
+        }
+
         return PengajuanMk::where($this->pengajuanSaya())
             ->with(['matakuliah', 'bukti', 'lampiranLama', 'mkAsal'])
             ->get()

@@ -62,7 +62,7 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
 
         foreach ($mahasiswa as $mhs) {
             $diakui = $mhs->hasilPleno->keyBy('matakuliah_id');
-            $lulusanSmaSmk = $mhs->lulusanSmaSmk();
+            $tanpaTranskripKuliah = $mhs->tanpaTranskripKuliah();
 
             $pengajuan = $mhs->pengajuanMk
                 ->filter(fn ($p) => $diakui->has($p->matakuliah_id))
@@ -72,7 +72,7 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
                 $mk = $p->matakuliah;
                 $rata = $this->penilaian->rataRataAsesmen($p)['rata_rata'];
                 $konversi = $this->penilaian->hurufAkhir($rata, $diakui[$p->matakuliah_id]->nilai_huruf);
-                $daftarAsal = $this->daftarAsal($p, $lulusanSmaSmk);
+                $daftarAsal = $this->daftarAsal($p, $tanpaTranskripKuliah);
 
                 foreach ($daftarAsal as $asal) {
                     $baris[] = [
@@ -113,9 +113,9 @@ class RekognisiSiakadExport extends DefaultValueBinder implements FromArray, Sho
      *
      * @return list<array{kode: ?string, nama: ?string, sks: mixed, huruf: ?string}>
      */
-    private function daftarAsal(PengajuanMk $p, bool $lulusanSmaSmk): array
+    private function daftarAsal(PengajuanMk $p, bool $tanpaTranskripKuliah): array
     {
-        $transkrip = $p->mkAsalTranskrip($lulusanSmaSmk);
+        $transkrip = $p->mkAsalTranskrip($tanpaTranskripKuliah);
 
         if ($transkrip->isNotEmpty()) {
             return $transkrip->map(fn ($a) => [

@@ -24,6 +24,9 @@ class PendidikanTerakhir extends Model
     /** Highest previous education levels a student can choose. */
     public const JENJANG = ['SMA/SMK', 'D1', 'D2', 'D3', 'D4', 'S1', 'S2'];
 
+    /** Levels whose transcript is not used for credit transfer (Forms 6 and 8). */
+    public const TANPA_TRANSFER = ['SMA/SMK', 'D1'];
+
     /**
      * The level printed on the forms: the explicit choice, else the college
      * programme, else D3 when only a college is named, else SMA/SMK.
