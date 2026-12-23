@@ -715,14 +715,18 @@
                 @forelse ($rows as $row)
                     <div class="flex items-start justify-between gap-3 px-4 py-3">
                         <div>
-                            <p class="text-sm font-semibold text-slate-900">{{ $row->kode_asal }} — {{ $row->nama_mk_asal }}</p>
+                            <p class="text-sm font-semibold text-slate-900">{{ $row->berisi() ? $row->kode_asal.' — '.$row->nama_mk_asal : 'Belum diisi' }}</p>
                             @if ($row->sks_asal || $row->nilai_huruf_asal)
                                 <p class="text-xs text-slate-500">{{ $row->sks_asal ? $row->sks_asal.' SKS' : '' }}{{ $row->sks_asal && $row->nilai_huruf_asal ? ' · ' : '' }}{{ $row->nilai_huruf_asal ? 'Nilai '.$row->nilai_huruf_asal : '' }}</p>
                             @endif
                             <p class="text-sm text-slate-600">{{ $row->cpmk_asal }}</p>
                         </div>
                         <div class="flex flex-shrink-0 gap-3">
-                            <button wire:click="editMkAsalRow({{ $row->id }})" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Ubah</button>
+                            @if ($editingMkAsalId === $row->id)
+                                <span class="text-sm text-slate-500">Sedang diisi di atas</span>
+                            @else
+                                <button wire:click="editMkAsalRow({{ $row->id }})" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Ubah</button>
+                            @endif
                             <button wire:click="hapusMkAsalRow({{ $row->id }})" wire:confirm="Hapus baris ini?" class="text-sm font-medium text-rose-600 hover:text-rose-500">Hapus</button>
                         </div>
                     </div>

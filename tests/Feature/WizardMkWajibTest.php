@@ -90,7 +90,10 @@ class WizardMkWajibTest extends TestCase
         $uji->call('bukaMkAsal', $p->id)->set('mkAsalKode', '-')->set('mkAsalNama', '-')->set('mkAsalSks', 3)->set('mkAsalNilai', 'B')
             ->call('tambahMkAsalRow')->assertSee('Kolom CPMK asal')
             ->set('mkAsalCpmk', '-')->call('tambahMkAsalRow')->assertSee('kode dan nama MK asal masih');
-        $uji->call('editMkAsalRow', $p->mkAsal()->sole()->id)->assertSet('mkAsalPesan', '')->set('mkAsalKode', 'AK101')->set('mkAsalNama', 'Akuntansi Dasar')
+        // Reopening the dialog goes straight to the unfilled row, without an "Ubah" that would wipe the input.
+        $uji->call('closeMkAsalModal')->call('bukaMkAsal', $p->id)->assertSet('editingMkAsalId', $p->mkAsal()->sole()->id)
+            ->assertSet('mkAsalKode', '')->assertSet('mkAsalSks', 3)->assertSet('mkAsalPesan', '')->assertDontSee('>Ubah</button>', false)
+            ->call('tambahMkAsalRow')->assertSee('Kolom kode MK asal wajib diisi')->set('mkAsalKode', 'AK101')->set('mkAsalNama', 'Akuntansi Dasar')
             ->call('tambahMkAsalRow')->assertSee('Tersimpan: AK101 — Akuntansi Dasar.');
         $this->assertSame('AK101', $p->mkAsal()->sole()->kode_asal);
 

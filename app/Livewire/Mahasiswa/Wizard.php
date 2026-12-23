@@ -593,6 +593,14 @@ class Wizard extends Component
         $this->mkAsalPengajuanMkId = $pengajuanMkId;
         $this->resetMkAsalForm();
         $this->showMkAsalModal = true;
+
+        // Imported rows hold only "-". Open that row for editing right away: students used to
+        // fill in the blank form first, and then lost it all by clicking "Ubah" on the row.
+        $kosong = $this->mkAsalMilikSendiri()->where('pengajuan_mk_id', $pengajuanMkId)->orderBy('id')->get()
+            ->first(fn (MkAsal $a) => ! $a->berisi());
+        if ($kosong) {
+            $this->editMkAsalRow($kosong->id);
+        }
     }
 
     public function tambahMkAsalRow(): void
@@ -639,8 +647,9 @@ class Wizard extends Component
         $row = $this->mkAsalMilikSendiri()->findOrFail($id);
         $this->resetMkAsalForm();
         $this->editingMkAsalId = $row->id;
-        $this->mkAsalKode = $row->kode_asal;
-        $this->mkAsalNama = $row->nama_mk_asal;
+        // A placeholder "-" is shown as an empty field, so it has to be filled in.
+        $this->mkAsalKode = $row->berisi() ? $row->kode_asal : '';
+        $this->mkAsalNama = $row->berisi() ? $row->nama_mk_asal : '';
         $this->mkAsalSks = $row->sks_asal;
         $this->mkAsalNilai = (string) $row->nilai_huruf_asal;
         $this->mkAsalCpmk = $row->cpmk_asal;
