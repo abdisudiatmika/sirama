@@ -79,7 +79,8 @@ class WizardMkWajibTest extends TestCase
 
         $transkrip = $berkas('transkrip', 'transkrip.pdf', 2);
         $p->lampiranLama()->attach($transkrip->id);
-        $uji->set('step', 2)->assertSee('transkrip.pdf')->call('lanjutKeForm3')->assertSet('step', 3)->assertDontSee('Belum lengkap');
+        $uji->set('step', 2)->assertSee('transkrip.pdf')->call('lanjutKeForm3')->assertSet('step', 3)->assertDontSee('Belum lengkap')
+            ->assertSee('Bukti:')->assertSee(route('mahasiswa.arsip-lama.file', $transkrip));
         $uji->call('bukaLengkapi', $mk->id)->assertSee('Sudah terlampir dari sistem lama')->call('simpanLengkapi')->assertHasNoErrors();
         $uji->call('lanjutKeForm4')->assertSet('step', 4);
         $uji->set('step', 6)->assertSee('Akuntansi Biaya')->call('lanjutKeRingkasan')->assertSet('step', 7);

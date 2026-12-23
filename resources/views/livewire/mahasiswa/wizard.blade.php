@@ -299,6 +299,22 @@
                                     </div>
                                 @endif
                             </div>
+
+                            @if ($pengajuan && ($pengajuan->bukti->isNotEmpty() || $pengajuan->lampiranLama->isNotEmpty()))
+                                <div class="mt-2 flex flex-wrap items-center gap-2 pl-5 text-xs">
+                                    <span class="font-medium text-slate-500">Bukti:</span>
+                                    @foreach ($pengajuan->bukti as $bukti)
+                                        @if (\Illuminate\Support\Str::startsWith((string) $bukti->url, ['http://', 'https://']))
+                                            <a href="{{ $bukti->url }}" target="_blank" rel="noopener" class="rounded-full bg-slate-100 px-2.5 py-1 text-indigo-600 hover:text-indigo-500">{{ $bukti->judul }}</a>
+                                        @else
+                                            <span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{{ $bukti->judul }}</span>
+                                        @endif
+                                    @endforeach
+                                    @foreach ($pengajuan->lampiranLama as $lampiran)
+                                        <a href="{{ route('mahasiswa.arsip-lama.file', $lampiran) }}" target="_blank" rel="noopener" class="rounded-full bg-slate-100 px-2.5 py-1 text-indigo-600 hover:text-indigo-500">{{ $lampiran->nama_file }}</a>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
                     @empty
                         <p class="px-4 py-8 text-center text-sm text-slate-400">Belum ada matakuliah aktif pada skema Anda. Hubungi admin prodi.</p>
