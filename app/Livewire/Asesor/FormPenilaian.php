@@ -10,6 +10,7 @@ use App\Models\ValidasiCpmk;
 use App\Services\PenilaianService;
 use App\Services\StatusBerkasService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
 use Livewire\Component;
@@ -121,14 +122,29 @@ class FormPenilaian extends Component
 
     private function simpanVatm(int $cpmkId): void
     {
+        $this->resetErrorBag('vatm');
         ValidasiCpmk::updateOrCreate(
             ['pengajuan_mk_id' => $this->pengajuanMkId, 'asesor_id' => $this->asesorId, 'cpmk_id' => $cpmkId],
             $this->vatm[$cpmkId]
         );
     }
 
+    /** Every indicator needs at least one VATM tick before the course can be scored. */
+    private function vatmLengkap(): bool
+    {
+        return collect($this->vatm)->every(fn (array $baris) => in_array(true, $baris, true));
+    }
+
+    private function pastikanVatm(): void
+    {
+        if (! $this->vatmLengkap()) {
+            throw ValidationException::withMessages(['vatm' => 'Isi VATM untuk setiap CPMK dulu, baru nilai bisa disimpan.']);
+        }
+    }
+
     public function simpanFormal(PenilaianService $service): void
     {
+        $this->pastikanVatm();
         $this->validate([
             'nilaiFormal' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'catatanFormal' => ['nullable', 'string'],
@@ -150,6 +166,7 @@ class FormPenilaian extends Component
 
     public function simpanInformal(PenilaianService $service): void
     {
+        $this->pastikanVatm();
         $this->validate([
             'nilaiInformal' => ['required', 'numeric', 'decimal:0,2', 'min:0', 'max:100'],
             'catatanInformal' => ['nullable', 'string'],
@@ -177,6 +194,7 @@ class FormPenilaian extends Component
 
     public function simpanDanLanjut(PenilaianService $service): void
     {
+        $this->pastikanVatm();
         $pengajuan = $this->pengajuan();
         $jenis = $pengajuan->jenisPenilaianTersedia();
 
@@ -209,6 +227,7 @@ class FormPenilaian extends Component
             'mahasiswa' => $mahasiswa,
             'pengajuan' => $pengajuan,
             'jenisTersedia' => $pengajuan->jenisPenilaianTersedia(),
+            'vatmLengkap' => $this->vatmLengkap(),
         ]);
     }
 }

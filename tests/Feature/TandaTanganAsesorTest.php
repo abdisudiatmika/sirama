@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Livewire\AdminProdi\AsesorDirectory;
 use App\Livewire\AdminProdi\Penandatangan;
 use App\Livewire\Asesor\Dashboard;
+use App\Livewire\Asesor\FormPenilaian;
 use App\Models\Asesor;
 use App\Models\Cpmk;
 use App\Models\Mahasiswa;
@@ -177,6 +178,23 @@ class TandaTanganAsesorTest extends TestCase
         // Every count includes 2 "Ya" ticks: the empty self-assessment counts as "Ya".
         $this->assertSame(2 + 8, $centang(1)); // 2 indicators x 4 columns, filled automatically
         $this->assertSame(2 + 1, $centang(2)); // the assessor's own ticks win
+
+        // A saved VATM row without any tick counts as never filled in.
+        ValidasiCpmk::where('asesor_id', $lain->id)->update(['valid' => false]);
+        $this->assertSame(2 + 8, $centang(2));
+
+        // On the scoring page VATM must be filled in for every indicator before a score can be saved.
+        $p->bukti()->attach($mhs->bukti()->create(['kategori' => 'informal', 'jenis_bukti' => 'Sertifikat', 'judul' => 'Pelatihan', 'url' => 'https://contoh.test/s'])->id);
+        $uji = Livewire::actingAs($lain->user)->test(FormPenilaian::class, ['mahasiswa' => $mhs, 'pengajuanMk' => $p])
+            ->assertSee('Isi VATM untuk setiap CPMK dulu')
+            ->set('nilaiInformal', 90)->call('simpanInformal')->assertHasErrors('vatm')
+            ->call('simpanDanLanjut')->assertHasErrors('vatm')->assertNoRedirect()
+            ->call('toggleVatm', $cp1->id, 'valid')->call('simpanInformal')->assertHasErrors('vatm');
+        $this->assertEquals(80, Penilaian::where('asesor_id', $lain->id)->value('nilai'));
+
+        $uji->call('toggleVatm', $cp2->id, 'asli')->assertDontSee('Isi VATM untuk setiap CPMK dulu')
+            ->call('simpanInformal')->assertHasNoErrors();
+        $this->assertEquals(90, Penilaian::where('asesor_id', $lain->id)->value('nilai'));
     }
 
     public function test_penandatangan_prodi_dicetak_di_form_6_8_dan_rekap(): void

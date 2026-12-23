@@ -41,6 +41,13 @@
                 </div>
             </div>
 
+            @unless ($vatmLengkap)
+                <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                    Isi VATM untuk setiap CPMK dulu (minimal satu centang per CPMK), baru nilai bisa disimpan.
+                </div>
+            @endunless
+            @error('vatm') <p class="text-sm text-rose-600">{{ $message }}</p> @enderror
+
             <!-- Scoring forms -->
             @if (in_array('formal', $jenisTersedia))
                 <div class="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -59,7 +66,7 @@
                             <label class="mb-1.5 block text-sm font-medium text-slate-700">Catatan Kesenjangan</label>
                             <textarea wire:model="kesenjanganFormal" rows="2" class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600"></textarea>
                         </div>
-                        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Simpan Penilaian Formal</button>
+                        <button type="submit" @disabled(! $vatmLengkap) class="rounded-lg disabled:cursor-not-allowed disabled:opacity-50 bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Simpan Penilaian Formal</button>
                     </form>
                 </div>
             @endif
@@ -81,13 +88,13 @@
                             <label class="mb-1.5 block text-sm font-medium text-slate-700">Catatan Kesenjangan</label>
                             <textarea wire:model="kesenjanganInformal" rows="2" class="block w-full rounded-lg border-0 px-3.5 py-2.5 text-sm text-slate-900 ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-inset focus:ring-indigo-600"></textarea>
                         </div>
-                        <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Simpan Penilaian Informal</button>
+                        <button type="submit" @disabled(! $vatmLengkap) class="rounded-lg disabled:cursor-not-allowed disabled:opacity-50 bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500">Simpan Penilaian Informal</button>
                     </form>
                 </div>
             @endif
 
             <div class="flex justify-end">
-                <button wire:click="simpanDanLanjut" class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500">
+                <button wire:click="simpanDanLanjut" @disabled(! $vatmLengkap) class="rounded-lg disabled:cursor-not-allowed disabled:opacity-50 bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-emerald-500">
                     Simpan & Matakuliah Berikutnya →
                 </button>
             </div>

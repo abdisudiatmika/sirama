@@ -187,9 +187,11 @@ class Form5Generator extends FormulirWord
         $cpmkList = $pengajuan->matakuliah->cpmk;
         $selfPerCpmk = $pengajuan->selfAssessment->keyBy('cpmk_id');
         $vatmPerCpmk = $asesorId ? $pengajuan->validasiCpmk->where('asesor_id', $asesorId)->keyBy('cpmk_id') : collect();
-        // An assessor who scored this course but never ticked VATM themselves (legacy data,
-        // SK import or the admin's Excel) is shown as having validated every indicator.
-        $vatmOtomatis = $asesorId && $vatmPerCpmk->isEmpty()
+        // An assessor who scored this course without a single VATM tick (legacy data, SK import
+        // or the admin's Excel) is shown as having validated every indicator: VATM comes before
+        // scoring, and the scoring form now enforces that.
+        $vatmOtomatis = $asesorId
+            && $vatmPerCpmk->every(fn ($v) => ! ($v->valid || $v->asli || $v->terkini || $v->memadai))
             && $pengajuan->penilaian->where('asesor_id', $asesorId)->contains(fn ($n) => $n->nilai_akhir !== null || $n->nilai !== null);
 
         if ($cpmkList->isEmpty()) {
