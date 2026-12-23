@@ -664,6 +664,14 @@
     {{-- ============ MODAL: MK ASAL ============ --}}
     <x-modal :show="$showMkAsalModal" title="Data Matakuliah Asal" max-width="2xl" :kunci-latar="true" onclose="closeMkAsalModal">
         <div class="space-y-4">
+            @php
+                $rows = $mkAsalPengajuanMkId ? \App\Models\MkAsal::where('pengajuan_mk_id', $mkAsalPengajuanMkId)->whereHas('pengajuanMk', fn ($q) => $q->where('mahasiswa_id', $mahasiswaId))->get() : collect();
+            @endphp
+            @if ($mkAsalPesan)
+                <p class="text-sm font-medium text-emerald-600">{{ $mkAsalPesan }}</p>
+            @endif
+
+            @if ($mkAsalFormTerbuka || $rows->isEmpty())
             <form wire:submit="tambahMkAsalRow" class="space-y-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
                 <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
@@ -697,21 +705,16 @@
                 @error('mkAsalSks') <p class="text-sm text-rose-600">{{ $message }}</p> @enderror
                 @error('mkAsalNilai') <p class="text-sm text-rose-600">{{ $message }}</p> @enderror
                 @error('mkAsalCpmk') <p class="text-sm text-rose-600">{{ $message }}</p> @enderror
-                @if ($mkAsalPesan)
-                    <p class="text-sm font-medium text-emerald-600">{{ $mkAsalPesan }}</p>
-                @endif
                 <div class="flex justify-end gap-2">
-                    @if ($editingMkAsalId)
+                    @if ($rows->isNotEmpty())
                         <button type="button" wire:click="batalEditMkAsal" class="rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100">Batal</button>
                     @endif
                     <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500"><span wire:loading.remove wire:target="tambahMkAsalRow">{{ $editingMkAsalId ? 'Simpan' : 'Tambah Baris' }}</span><span wire:loading wire:target="tambahMkAsalRow">Menyimpan…</span></button>
                 </div>
             </form>
+            @endif
 
             <div class="max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-100">
-                @php
-                    $rows = $mkAsalPengajuanMkId ? \App\Models\MkAsal::where('pengajuan_mk_id', $mkAsalPengajuanMkId)->whereHas('pengajuanMk', fn ($q) => $q->where('mahasiswa_id', $mahasiswaId))->get() : collect();
-                @endphp
                 @forelse ($rows as $row)
                     <div class="flex items-start justify-between gap-3 px-4 py-3">
                         <div>
@@ -723,8 +726,8 @@
                         </div>
                         <div class="flex flex-shrink-0 gap-3">
                             @if ($editingMkAsalId === $row->id)
-                                <span class="text-sm text-slate-500">Sedang diisi di atas</span>
-                            @else
+                                <span class="text-sm text-slate-500">Sedang diubah di atas</span>
+                            @elseif (! $mkAsalFormTerbuka)
                                 <button wire:click="editMkAsalRow({{ $row->id }})" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">Ubah</button>
                             @endif
                             <button wire:click="hapusMkAsalRow({{ $row->id }})" wire:confirm="Hapus baris ini?" class="text-sm font-medium text-rose-600 hover:text-rose-500">Hapus</button>
@@ -734,6 +737,10 @@
                     <p class="px-4 py-8 text-center text-sm text-slate-400">Belum ada baris MK asal.</p>
                 @endforelse
             </div>
+
+            @if (! $mkAsalFormTerbuka && $rows->isNotEmpty())
+                <button type="button" wire:click="bukaFormMkAsalBaru" class="text-sm font-medium text-indigo-600 hover:text-indigo-500">+ Tambah MK asal lain</button>
+            @endif
         </div>
     </x-modal>
 </div>

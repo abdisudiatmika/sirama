@@ -97,6 +97,18 @@ class WizardMkWajibTest extends TestCase
             ->call('tambahMkAsalRow')->assertSee('Tersimpan: AK101 — Akuntansi Dasar.');
         $this->assertSame('AK101', $p->mkAsal()->sole()->kode_asal);
 
+        // A filled row: the form closes after saving, and reopening edits that row instead of showing a blank form.
+        $uji->assertSet('mkAsalFormTerbuka', false)->assertSee('Tambah MK asal lain')->assertDontSee('wire:submit="tambahMkAsalRow"', false);
+        $uji->call('closeMkAsalModal')->call('bukaMkAsal', $p->id)->assertSet('mkAsalKode', 'AK101')->assertDontSee('Tambah MK asal lain')
+            ->set('mkAsalKode', '4')->set('mkAsalSks', 2)->set('mkAsalNilai', 'A')->call('tambahMkAsalRow')->assertSee('Tersimpan: 4');
+        $this->assertSame(['4', 2, 'A'], array_values($p->mkAsal()->sole()->only('kode_asal', 'sks_asal', 'nilai_huruf_asal')));
+
+        // A second row is an explicit choice, and "Ubah" is hidden while the form is open.
+        $uji->call('bukaFormMkAsalBaru')->assertSet('mkAsalKode', '')->assertDontSee('>Ubah</button>', false)
+            ->set('mkAsalKode', '5')->set('mkAsalNama', 'Etika')->set('mkAsalSks', 2)->set('mkAsalNilai', 'B')->set('mkAsalCpmk', '-')->call('tambahMkAsalRow');
+        $this->assertSame(2, $p->mkAsal()->count());
+        $uji->call('hapusMkAsalRow', $p->mkAsal()->where('kode_asal', '5')->sole()->id);
+
         // A scored course cannot be dropped, as its scores would go with it; an unscored one can.
         $asesor = Asesor::create(['user_id' => User::factory()->create()->id, 'is_aktif' => true]);
         $nilai = Penilaian::create(['pengajuan_mk_id' => $p->id, 'asesor_id' => $asesor->id, 'jenis' => 'formal', 'nilai' => 85, 'nilai_akhir' => 85]);
